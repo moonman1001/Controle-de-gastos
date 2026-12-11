@@ -1,0 +1,83 @@
+// Acesso ao Supabase via REST (PostgREST), sem SDK
+
+function cabecalhos(env, extra = {}) {
+  return {
+    apikey: env.SUPABASE_SERVICE_KEY,
+    Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`,
+    'Content-Type': 'application/json',
+    ...extra,
+  };
+}
+
+async function requisicao(env, caminho, opcoes = {}) {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${caminho}`, {
+    ...opcoes,
+    headers: cabecalhos(env, opcoes.headers),
+  });
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+  const texto = await r.text();
+  return texto ? JSON.parse(texto) : null;
+}
+
+// Retorna true se a mensagem é nova; false se já foi processada
+export async function marcarMensagem(env, messageId) {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/mensagens_processadas`, {
+    method: 'POST',
+    headers: cabecalhos(env, { Prefer: 'return=minimal' }),
+    body: JSON.stringify({ message_id: messageId }),
+  });
+  if (r.status === 409) return false;
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+  return true;
+}
+
+export async function inserirGasto(env, gasto) {
+  const linhas = await requisicao(env, 'gastos', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(gasto),
+  });
+  return linhas[0];
+}
+
+export async function buscarGastos(env, telefone, { inicio, fim, categoria, limite = 1000 } = {}) {
+  const p = new URLSearchParams();
+  p.append('select', 'id,data,estabelecimento,descricao,categoria,valor,forma_pagamento,origem');
+  p.append('telefone', `eq.${telefone}`);
+  if (inicio) p.append('data', `gte.${inicio}`);
+  if (fim) p.append('data', `lte.${fim}`);
+  if (categoria) p.append('categoria', `eq.${categoria}`);
+  p.append('order', 'data.desc,id.desc');
+  p.append('limit', String(limite));
+  return requisicao(env, `gastos?${p.toString()}`);
+}
+
+export async function ultimoGasto(env, telefone) {
+  const p = new URLSearchParams({
+    select: 'id,data,estabelecimento,valor,categoria',
+    telefone: `eq.${telefone}`,
+    order: 'id.desc',
+    limit: '1',
+  });
+  const linhas = await requisicao(env, `gastos?${p.toString()}`);
+  return linhas[0] || null;
+}
+
+export async function apagarGasto(env, telefone, id) {
+  const p = new URLSearchParams({ id: `eq.${id}`, telefone: `eq.${telefone}` });
+  const linhas = await requisicao(env, `gastos?${p.toString()}`, {
+    method: 'DELETE',
+    headers: { Prefer: 'return=representation' },
+  });
+  return linhas[0] || null;
+}
+
+export async function atualizarGasto(env, telefone, id, campos) {
+  const p = new URLSearchParams({ id: `eq.${id}`, telefone: `eq.${telefone}` });
+  const linhas = await requisicao(env, `gastos?${p.toString()}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(campos),
+  });
+  return linhas[0] || null;
+}

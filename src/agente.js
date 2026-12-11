@@ -1,0 +1,242 @@
+// O "cérebro" do bot: Gemini + ferramentas (function calling)
+// Serve para foto de recibo, áudio e texto — a IA decide qual ferramenta usar.
+
+import { gerar } from './gemini.js';
+import { apagarGasto, atualizarGasto, buscarGastos, inserirGasto, ultimoGasto } from './db.js';
+import { diaDaSemana, hojeISO, moeda } from './util.js';
+
+const CATEGORIAS = [
+  'alimentacao', 'mercado', 'transporte', 'combustivel', 'saude', 'moradia',
+  'contas', 'lazer', 'educacao', 'vestuario', 'servicos', 'pets', 'outros',
+];
+
+const FORMAS = ['pix', 'credito', 'debito', 'dinheiro', 'boleto', 'outro'];
+
+const FERRAMENTAS = [
+  {
+    name: 'registrar_gasto',
+    description: 'Registra um novo gasto (de recibo, cupom, nota fiscal, áudio ou texto).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        data: { type: 'STRING', description: 'Data da compra no formato YYYY-MM-DD. Use a do recibo; se não houver, hoje.' },
+        estabelecimento: { type: 'STRING', description: 'Nome da loja/empresa.' },
+        descricao: { type: 'STRING', description: 'Descrição curta do gasto.' },
+        categoria: { type: 'STRING', enum: CATEGORIAS },
+        valor: { type: 'NUMBER', description: 'Valor TOTAL pago em reais (ex.: 45.90).' },
+        forma_pagamento: { type: 'STRING', enum: FORMAS },
+        itens: {
+          type: 'ARRAY',
+          description: 'Itens do cupom, se legíveis.',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              nome: { type: 'STRING' },
+              quantidade: { type: 'NUMBER' },
+              valor: { type: 'NUMBER' },
+            },
+          },
+        },
+      },
+      required: ['valor', 'categoria'],
+    },
+  },
+  {
+    name: 'consultar_gastos',
+    description: 'Calcula totais de um período: total geral, quantidade, total por categoria e maiores gastos.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        data_inicio: { type: 'STRING', description: 'YYYY-MM-DD' },
+        data_fim: { type: 'STRING', description: 'YYYY-MM-DD' },
+        categoria: { type: 'STRING', enum: CATEGORIAS },
+      },
+      required: ['data_inicio', 'data_fim'],
+    },
+  },
+  {
+    name: 'listar_gastos',
+    description: 'Lista gastos individuais (com ID), mais recentes primeiro.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        data_inicio: { type: 'STRING', description: 'YYYY-MM-DD' },
+        data_fim: { type: 'STRING', description: 'YYYY-MM-DD' },
+        categoria: { type: 'STRING', enum: CATEGORIAS },
+        limite: { type: 'INTEGER', description: 'Máximo de itens (padrão 10, máx. 50).' },
+      },
+    },
+  },
+  {
+    name: 'apagar_gasto',
+    description: 'Apaga um gasto pelo ID, ou o último registrado.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        id: { type: 'INTEGER' },
+        ultimo: { type: 'BOOLEAN', description: 'true para apagar o último gasto registrado.' },
+      },
+    },
+  },
+  {
+    name: 'corrigir_gasto',
+    description: 'Corrige campos de um gasto já registrado.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        id: { type: 'INTEGER' },
+        data: { type: 'STRING' },
+        estabelecimento: { type: 'STRING' },
+        descricao: { type: 'STRING' },
+        categoria: { type: 'STRING', enum: CATEGORIAS },
+        valor: { type: 'NUMBER' },
+        forma_pagamento: { type: 'STRING', enum: FORMAS },
+      },
+      required: ['id'],
+    },
+  },
+];
+
+function instrucoes() {
+  return `Você é um assistente de controle de gastos pessoais no WhatsApp. Responda sempre em português do Brasil.
+Hoje é ${diaDaSemana()}, ${hojeISO()} (fuso de Brasília). Valores em reais (R$).
+
+Regras:
+- Foto/PDF de recibo, cupom ou nota fiscal: leia com atenção e chame registrar_gasto com o valor TOTAL efetivamente pago (após descontos). Use a data impressa; se não houver, hoje.
+- Se a imagem estiver ilegível ou não for um comprovante, NÃO invente valores: peça outra foto.
+- Áudio ou texto descrevendo um gasto ("gastei 30 no almoço"): registre. Se faltar o valor, pergunte.
+- Perguntas sobre gastos ("quanto gastei esse mês?", "e com mercado?"): converta o período em datas e use consultar_gastos ou listar_gastos. Nunca chute números: use sempre as ferramentas.
+- "Apaga o último", "apagar 12", "o valor certo era 50": use apagar_gasto ou corrigir_gasto.
+- Após registrar, confirme em poucas linhas: ✅ valor, estabelecimento, categoria, data e o ID, com a dica "para desfazer, mande: apagar <ID>".
+- Seja breve. Use a formatação do WhatsApp (*negrito*), sem tabelas Markdown.
+- Se a mensagem não tiver relação com gastos, explique em uma frase o que você sabe fazer.`;
+}
+
+async function executar(env, telefone, origem, nome, args) {
+  switch (nome) {
+    case 'registrar_gasto': {
+      const valor = Number(args.valor);
+      if (!Number.isFinite(valor) || valor <= 0) return { erro: 'Valor inválido.' };
+      const registro = await inserirGasto(env, {
+        telefone,
+        data: /^\d{4}-\d{2}-\d{2}$/.test(args.data || '') ? args.data : hojeISO(),
+        estabelecimento: args.estabelecimento || null,
+        descricao: args.descricao || null,
+        categoria: CATEGORIAS.includes(args.categoria) ? args.categoria : 'outros',
+        valor: Math.round(valor * 100) / 100,
+        forma_pagamento: FORMAS.includes(args.forma_pagamento) ? args.forma_pagamento : null,
+        itens: Array.isArray(args.itens) && args.itens.length ? args.itens : null,
+        origem,
+      });
+      return { ok: true, gasto: registro };
+    }
+
+    case 'consultar_gastos': {
+      const linhas = await buscarGastos(env, telefone, {
+        inicio: args.data_inicio,
+        fim: args.data_fim,
+        categoria: args.categoria,
+        limite: 10000,
+      });
+      const total = linhas.reduce((s, g) => s + Number(g.valor), 0);
+      const porCategoria = {};
+      for (const g of linhas) porCategoria[g.categoria] = (porCategoria[g.categoria] || 0) + Number(g.valor);
+      const categorias = Object.entries(porCategoria)
+        .sort((a, b) => b[1] - a[1])
+        .map(([categoria, v]) => ({ categoria, total: moeda(v) }));
+      const maiores = [...linhas]
+        .sort((a, b) => Number(b.valor) - Number(a.valor))
+        .slice(0, 5)
+        .map((g) => ({ id: g.id, data: g.data, estabelecimento: g.estabelecimento, valor: moeda(g.valor) }));
+      return {
+        periodo: { inicio: args.data_inicio, fim: args.data_fim },
+        total: moeda(total),
+        quantidade: linhas.length,
+        por_categoria: categorias,
+        maiores_gastos: maiores,
+      };
+    }
+
+    case 'listar_gastos': {
+      const limite = Math.min(Math.max(Number(args.limite) || 10, 1), 50);
+      const linhas = await buscarGastos(env, telefone, {
+        inicio: args.data_inicio,
+        fim: args.data_fim,
+        categoria: args.categoria,
+        limite,
+      });
+      return {
+        gastos: linhas.map((g) => ({
+          id: g.id,
+          data: g.data,
+          estabelecimento: g.estabelecimento,
+          descricao: g.descricao,
+          categoria: g.categoria,
+          valor: moeda(g.valor),
+        })),
+      };
+    }
+
+    case 'apagar_gasto': {
+      let id = args.id;
+      if (!id && args.ultimo) id = (await ultimoGasto(env, telefone))?.id;
+      if (!id) return { erro: 'Nenhum gasto encontrado para apagar.' };
+      const apagado = await apagarGasto(env, telefone, id);
+      return apagado ? { ok: true, apagado } : { erro: `Gasto ${id} não encontrado.` };
+    }
+
+    case 'corrigir_gasto': {
+      const { id, ...resto } = args;
+      const campos = {};
+      for (const k of ['data', 'estabelecimento', 'descricao', 'categoria', 'valor', 'forma_pagamento']) {
+        if (resto[k] !== undefined && resto[k] !== null && resto[k] !== '') campos[k] = resto[k];
+      }
+      if (campos.categoria && !CATEGORIAS.includes(campos.categoria)) delete campos.categoria;
+      if (!Object.keys(campos).length) return { erro: 'Nada para corrigir.' };
+      const atualizado = await atualizarGasto(env, telefone, id, campos);
+      return atualizado ? { ok: true, gasto: atualizado } : { erro: `Gasto ${id} não encontrado.` };
+    }
+
+    default:
+      return { erro: `Ferramenta desconhecida: ${nome}` };
+  }
+}
+
+export async function processar(env, telefone, partes, origem) {
+  const contents = [{ role: 'user', parts: partes }];
+
+  for (let volta = 0; volta < 6; volta++) {
+    const resposta = await gerar(env, {
+      systemInstruction: { parts: [{ text: instrucoes() }] },
+      contents,
+      tools: [{ functionDeclarations: FERRAMENTAS }],
+    });
+    contents.push(resposta); // devolve exatamente o que o modelo mandou (inclui thought signatures)
+
+    const chamadas = (resposta.parts || []).filter((p) => p.functionCall);
+    if (!chamadas.length) {
+      const texto = (resposta.parts || [])
+        .filter((p) => p.text && !p.thought)
+        .map((p) => p.text)
+        .join('')
+        .trim();
+      return texto || 'Não consegui entender. Pode repetir?';
+    }
+
+    const resultados = [];
+    for (const p of chamadas) {
+      const { name, args, id } = p.functionCall;
+      let resultado;
+      try {
+        resultado = await executar(env, telefone, origem, name, args || {});
+      } catch (e) {
+        console.error(`Erro na ferramenta ${name}:`, e);
+        resultado = { erro: 'Falha ao acessar o banco de dados.' };
+      }
+      resultados.push({ functionResponse: { ...(id ? { id } : {}), name, response: resultado } });
+    }
+    contents.push({ role: 'user', parts: resultados });
+  }
+
+  return 'Essa demorou mais do que o esperado. Pode tentar de novo?';
+}

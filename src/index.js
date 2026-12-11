@@ -1,0 +1,144 @@
+// Controle de Gastos via WhatsApp — Cloudflare Worker
+// Rota única: /webhook (GET = verificação da Meta, POST = mensagens recebidas)
+
+import { assinaturaValida, baixarMidia, enviarTexto, marcarComoLida } from './whatsapp.js';
+import { marcarMensagem } from './db.js';
+import { processar } from './agente.js';
+import { normalizarTelefone } from './util.js';
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    if (url.pathname !== '/webhook') {
+      return new Response('Controle de Gastos no ar.', { status: 200 });
+    }
+
+    // 1) Verificação do webhook (feita uma vez, ao configurar no painel da Meta)
+    if (request.method === 'GET') {
+      const mode = url.searchParams.get('hub.mode');
+      const token = url.searchParams.get('hub.verify_token');
+      const challenge = url.searchParams.get('hub.challenge');
+      if (mode === 'subscribe' && token === env.VERIFY_TOKEN) {
+        return new Response(challenge, { status: 200 });
+      }
+      return new Response('Forbidden', { status: 403 });
+    }
+
+    // 2) Eventos (mensagens e status)
+    if (request.method === 'POST') {
+      const bruto = await request.text();
+
+      const ok = await assinaturaValida(env, bruto, request.headers.get('x-hub-signature-256'));
+      if (!ok) return new Response('Assinatura inválida', { status: 401 });
+
+      let corpo;
+      try {
+        corpo = JSON.parse(bruto);
+      } catch {
+        return new Response('JSON inválido', { status: 400 });
+      }
+
+      // Responde 200 na hora (a Meta reenvia se demorar) e processa em segundo plano
+      ctx.waitUntil(tratarEvento(env, corpo).catch((e) => console.error('Erro no evento:', e)));
+      return new Response('EVENT_RECEIVED', { status: 200 });
+    }
+
+    return new Response('Method not allowed', { status: 405 });
+  },
+};
+
+async function tratarEvento(env, corpo) {
+  for (const entry of corpo.entry || []) {
+    for (const change of entry.changes || []) {
+      const valor = change.value;
+      if (!valor?.messages) continue; // ignora atualizações de status (entregue, lido...)
+      for (const msg of valor.messages) {
+        await tratarMensagem(env, msg);
+      }
+    }
+  }
+}
+
+function autorizado(env, telefone) {
+  const lista = (env.NUMEROS_AUTORIZADOS || '')
+    .split(',')
+    .map(normalizarTelefone)
+    .filter(Boolean);
+  return lista.includes(normalizarTelefone(telefone));
+}
+
+async function tratarMensagem(env, msg) {
+  const de = msg.from;
+
+  if (!autorizado(env, de)) {
+    console.log('Mensagem de número não autorizado:', de);
+    return;
+  }
+
+  // Deduplicação: se já processamos esse ID, sai
+  if (!(await marcarMensagem(env, msg.id))) return;
+
+  marcarComoLida(env, msg.id).catch(() => {});
+
+  try {
+    let partes;
+    let origem;
+
+    switch (msg.type) {
+      case 'text':
+        partes = [{ text: msg.text.body }];
+        origem = 'texto';
+        break;
+
+      case 'image': {
+        const midia = await baixarMidia(env, msg.image.id);
+        partes = [
+          { inlineData: { mimeType: midia.mimeType, data: midia.base64 } },
+          {
+            text: msg.image.caption
+              ? `Foto enviada com a legenda: "${msg.image.caption}". Se for recibo, cupom ou nota fiscal, registre o gasto considerando a legenda.`
+              : 'Foto enviada sem legenda. Se for recibo, cupom ou nota fiscal, registre o gasto.',
+          },
+        ];
+        origem = 'foto';
+        break;
+      }
+
+      case 'document': {
+        const mime = (msg.document.mime_type || '').split(';')[0];
+        if (mime !== 'application/pdf' && !mime.startsWith('image/')) {
+          await enviarTexto(env, de, 'Só consigo ler documentos em PDF ou imagem.');
+          return;
+        }
+        const midia = await baixarMidia(env, msg.document.id);
+        partes = [
+          { inlineData: { mimeType: midia.mimeType, data: midia.base64 } },
+          { text: 'Documento enviado. Se for recibo, cupom ou nota fiscal, registre o gasto.' },
+        ];
+        origem = 'pdf';
+        break;
+      }
+
+      case 'audio': {
+        const midia = await baixarMidia(env, msg.audio.id);
+        partes = [
+          { inlineData: { mimeType: midia.mimeType, data: midia.base64 } },
+          { text: 'Mensagem de voz do usuário. Entenda o pedido e atenda.' },
+        ];
+        origem = 'audio';
+        break;
+      }
+
+      default:
+        await enviarTexto(env, de, 'Por enquanto entendo texto, áudio, foto e PDF de recibo. 🙂');
+        return;
+    }
+
+    const resposta = await processar(env, normalizarTelefone(de), partes, origem);
+    await enviarTexto(env, de, resposta);
+  } catch (e) {
+    console.error('Erro ao processar mensagem:', e);
+    await enviarTexto(env, de, '⚠️ Tive um problema para processar essa mensagem. Tente de novo em instantes.').catch(() => {});
+  }
+}

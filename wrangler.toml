@@ -1,0 +1,21 @@
+name = "controle-gastos"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GRAPH_VERSION = "v26.0"
+GEMINI_MODEL = "gemini-3.8-flash"
+# Números que podem usar o bot, separados por vírgula (com 55 + DDD).
+NUMEROS_AUTORIZADOS = "5511999999999"
+
+[observability]
+enabled = true
+
+# Segredos (NÃO coloque aqui). Cadastre com:
+#   npx wrangler secret put WHATSAPP_TOKEN
+#   npx wrangler secret put PHONE_NUMBER_ID
+#   npx wrangler secret put APP_SECRET
+#   npx wrangler secret put VERIFY_TOKEN
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put SUPABASE_URL
+#   npx wrangler secret put SUPABASE_SERVICE_KEY
