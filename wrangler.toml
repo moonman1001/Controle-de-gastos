@@ -6,7 +6,7 @@ compatibility_date = "2026-12-01"
 GRAPH_VERSION = "v26.0"
 GEMINI_MODEL = "gemini-3.8-flash"
 # Números que podem usar o bot, separados por vírgula (com 55 + DDD).
-NUMEROS_AUTORIZADOS = "5511999999999"
+NUMEROS_AUTORIZADOS = "5551999647659"
 
 [observability]
 enabled = true
