@@ -14,6 +14,7 @@ export default {
     if (url.pathname === '/privacidade') return politicaDePrivacidade();
     if (url.pathname === '/exclusao-de-dados') return exclusaoDeDados();
     if (url.pathname === '/admin/webhook') return configurarWebhook(env, url);
+    if (url.pathname === '/status') return diagnostico(env);
 
     if (url.pathname !== '/webhook') {
       return new Response('Controle de Gastos no ar.', { status: 200 });
@@ -52,6 +53,52 @@ export default {
     return new Response('Method not allowed', { status: 405 });
   },
 };
+
+// Diagnóstico: testa cada integração e mostra só ✅/❌ (nunca os valores dos segredos)
+async function diagnostico(env) {
+  const linhas = [];
+  const ok = (nome, passou, detalhe = '') => linhas.push(`${passou ? '✅' : '❌'} ${nome}${detalhe ? ' — ' + detalhe : ''}`);
+
+  for (const s of ['WHATSAPP_TOKEN', 'PHONE_NUMBER_ID', 'APP_SECRET', 'VERIFY_TOKEN', 'GEMINI_API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY']) {
+    const v = env[s] || '';
+    const avisos = [];
+    if (v && v !== v.trim()) avisos.push('tem espaço no início/fim');
+    if (/[#&+%\s]/.test(v.trim())) avisos.push('tem caractere especial ou espaço');
+    ok(`${s} cadastrado`, !!v.trim(), avisos.join(', '));
+  }
+
+  try {
+    const r = await fetch(`https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}/${env.PHONE_NUMBER_ID}?fields=display_phone_number`, {
+      headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` },
+    });
+    const j = await r.json();
+    ok('WhatsApp (token + Phone number ID)', r.ok, r.ok ? j.display_phone_number : j.error?.message);
+  } catch (e) {
+    ok('WhatsApp', false, String(e.message || e));
+  }
+
+  try {
+    const chave = env.SUPABASE_SERVICE_KEY || '';
+    const h = { apikey: chave };
+    if (chave.startsWith('eyJ')) h.Authorization = `Bearer ${chave}`;
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/gastos?select=id&limit=1`, { headers: h });
+    ok('Supabase (URL + secret key + tabela gastos)', r.ok, r.ok ? 'acesso OK' : `${r.status} ${(await r.text()).slice(0, 150)}`);
+  } catch (e) {
+    ok('Supabase', false, String(e.message || e));
+  }
+
+  try {
+    const modelo = env.GEMINI_MODEL || 'gemini-3.8-flash';
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}`, {
+      headers: { 'x-goog-api-key': env.GEMINI_API_KEY },
+    });
+    ok(`Gemini (chave + modelo ${modelo})`, r.ok, r.ok ? 'OK' : `${r.status} ${(await r.text()).slice(0, 150)}`);
+  } catch (e) {
+    ok('Gemini', false, String(e.message || e));
+  }
+
+  return new Response(linhas.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}
 
 // Rota de manutenção: aponta o webhook da conta do WhatsApp e do número para este Worker.
 // Uso: /admin/webhook?chave=<VERIFY_TOKEN>&waba=<ID da conta do WhatsApp>
