@@ -98,6 +98,25 @@ async function diagnostico(env) {
   }
 
   try {
+    const appToken = `1471255211788637|${(env.APP_SECRET || '').trim()}`;
+    const r = await fetch(
+      `https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}/debug_token?input_token=${encodeURIComponent((env.WHATSAPP_TOKEN || '').trim())}&access_token=${encodeURIComponent(appToken)}`,
+    );
+    const j = await r.json();
+    const d = j.data || {};
+    const granular = (d.granular_scopes || []).map((g) => `${g.scope}[${(g.target_ids || []).join(',') || 'todos'}]`).join(' ');
+    ok(
+      'Token do WhatsApp (debug_token)',
+      !!d.is_valid,
+      d.is_valid
+        ? `tipo=${d.type} app=${d.app_id} expira=${d.expires_at === 0 ? 'nunca' : new Date(d.expires_at * 1000).toISOString()} escopos=${(d.scopes || []).join(',')} | ${granular}`
+        : JSON.stringify(j).slice(0, 300),
+    );
+  } catch (e) {
+    ok('Token do WhatsApp (debug_token)', false, String(e.message || e));
+  }
+
+  try {
     const resposta = await testarAgente(env);
     ok('Agente (Gemini + ferramentas)', true, resposta.slice(0, 200));
   } catch (e) {
