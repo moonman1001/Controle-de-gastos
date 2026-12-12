@@ -3,7 +3,7 @@
 
 import { gerar } from './gemini.js';
 import { apagarGasto, atualizarGasto, buscarGastos, inserirGasto, ultimoGasto } from './db.js';
-import { diaDaSemana, hojeISO, moeda } from './util.js';
+import { contaDe, diaDaSemana, hojeISO, moeda } from './util.js';
 
 const CATEGORIAS = [
   'alimentacao', 'mercado', 'transporte', 'combustivel', 'saude', 'moradia',
@@ -113,6 +113,7 @@ Regras:
 }
 
 async function executar(env, telefone, origem, nome, args) {
+  const conta = contaDe(env, telefone); // WhatsApp + Telegram = mesma conta
   switch (nome) {
     case 'registrar_gasto': {
       const valor = Number(args.valor);
@@ -132,7 +133,7 @@ async function executar(env, telefone, origem, nome, args) {
     }
 
     case 'consultar_gastos': {
-      const linhas = await buscarGastos(env, telefone, {
+      const linhas = await buscarGastos(env, conta, {
         inicio: args.data_inicio,
         fim: args.data_fim,
         categoria: args.categoria,
@@ -159,7 +160,7 @@ async function executar(env, telefone, origem, nome, args) {
 
     case 'listar_gastos': {
       const limite = Math.min(Math.max(Number(args.limite) || 10, 1), 50);
-      const linhas = await buscarGastos(env, telefone, {
+      const linhas = await buscarGastos(env, conta, {
         inicio: args.data_inicio,
         fim: args.data_fim,
         categoria: args.categoria,
@@ -179,9 +180,9 @@ async function executar(env, telefone, origem, nome, args) {
 
     case 'apagar_gasto': {
       let id = args.id;
-      if (!id && args.ultimo) id = (await ultimoGasto(env, telefone))?.id;
+      if (!id && args.ultimo) id = (await ultimoGasto(env, conta))?.id;
       if (!id) return { erro: 'Nenhum gasto encontrado para apagar.' };
-      const apagado = await apagarGasto(env, telefone, id);
+      const apagado = await apagarGasto(env, conta, id);
       return apagado ? { ok: true, apagado } : { erro: `Gasto ${id} não encontrado.` };
     }
 
@@ -193,7 +194,7 @@ async function executar(env, telefone, origem, nome, args) {
       }
       if (campos.categoria && !CATEGORIAS.includes(campos.categoria)) delete campos.categoria;
       if (!Object.keys(campos).length) return { erro: 'Nada para corrigir.' };
-      const atualizado = await atualizarGasto(env, telefone, id, campos);
+      const atualizado = await atualizarGasto(env, conta, id, campos);
       return atualizado ? { ok: true, gasto: atualizado } : { erro: `Gasto ${id} não encontrado.` };
     }
 

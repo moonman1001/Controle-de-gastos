@@ -9,6 +9,12 @@ function cabecalhos(env, extra = {}) {
   return h;
 }
 
+// Um identificador ("eq.") ou vários ("in.(...)"), entre aspas por causa do ":" em "tg:..."
+function filtroDono(dono) {
+  const lista = Array.isArray(dono) ? dono : [dono];
+  return lista.length === 1 ? `eq.${lista[0]}` : `in.(${lista.map((v) => `"${String(v).replace(/"/g, '')}"`).join(',')})`;
+}
+
 async function requisicao(env, caminho, opcoes = {}) {
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${caminho}`, {
     ...opcoes,
@@ -42,8 +48,8 @@ export async function inserirGasto(env, gasto) {
 
 export async function buscarGastos(env, telefone, { inicio, fim, categoria, limite = 1000 } = {}) {
   const p = new URLSearchParams();
-  p.append('select', 'id,data,estabelecimento,descricao,categoria,valor,forma_pagamento,origem');
-  p.append('telefone', `eq.${telefone}`);
+  p.append('select', 'id,data,estabelecimento,descricao,categoria,valor,forma_pagamento,origem,telefone,criado_em');
+  p.append('telefone', filtroDono(telefone));
   if (inicio) p.append('data', `gte.${inicio}`);
   if (fim) p.append('data', `lte.${fim}`);
   if (categoria) p.append('categoria', `eq.${categoria}`);
@@ -55,7 +61,7 @@ export async function buscarGastos(env, telefone, { inicio, fim, categoria, limi
 export async function ultimoGasto(env, telefone) {
   const p = new URLSearchParams({
     select: 'id,data,estabelecimento,valor,categoria',
-    telefone: `eq.${telefone}`,
+    telefone: filtroDono(telefone),
     order: 'id.desc',
     limit: '1',
   });
@@ -64,7 +70,7 @@ export async function ultimoGasto(env, telefone) {
 }
 
 export async function apagarGasto(env, telefone, id) {
-  const p = new URLSearchParams({ id: `eq.${id}`, telefone: `eq.${telefone}` });
+  const p = new URLSearchParams({ id: `eq.${id}`, telefone: filtroDono(telefone) });
   const linhas = await requisicao(env, `gastos?${p.toString()}`, {
     method: 'DELETE',
     headers: { Prefer: 'return=representation' },
@@ -73,7 +79,7 @@ export async function apagarGasto(env, telefone, id) {
 }
 
 export async function atualizarGasto(env, telefone, id, campos) {
-  const p = new URLSearchParams({ id: `eq.${id}`, telefone: `eq.${telefone}` });
+  const p = new URLSearchParams({ id: `eq.${id}`, telefone: filtroDono(telefone) });
   const linhas = await requisicao(env, `gastos?${p.toString()}`, {
     method: 'PATCH',
     headers: { Prefer: 'return=representation' },

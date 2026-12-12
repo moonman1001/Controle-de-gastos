@@ -43,3 +43,16 @@ export function telefoneParaEnvio(numero) {
   }
   return d;
 }
+
+// Todos os identificadores autorizados (WhatsApp e Telegram) formam UMA conta:
+// um gasto registrado por um canal pode ser consultado, corrigido ou apagado pelo outro.
+export function identidadesDaConta(env) {
+  const wa = (env.NUMEROS_AUTORIZADOS || '').split(',').map((s) => normalizarTelefone(s)).filter(Boolean);
+  const tg = (env.TELEGRAM_AUTORIZADOS || '').split(',').map((s) => s.trim()).filter(Boolean).map((id) => `tg:${id}`);
+  return [...new Set([...wa, ...tg])];
+}
+
+export function contaDe(env, identificador) {
+  const todos = identidadesDaConta(env);
+  return todos.includes(identificador) ? todos : [identificador];
+}

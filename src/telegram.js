@@ -5,6 +5,7 @@
 import { marcarMensagem } from './db.js';
 import { processar } from './agente.js';
 import { paraBase64 } from './util.js';
+import { linkPainel } from './painel.js';
 
 const api = (env, metodo) => `https://api.telegram.org/bot${(env.TELEGRAM_BOT_TOKEN || '').trim()}/${metodo}`;
 
@@ -122,6 +123,10 @@ async function tratarMensagem(env, update) {
       ];
       origem = 'pdf';
     } else if (msg.text) {
+      if (/^\/?painel\b/i.test(msg.text.trim())) {
+        await enviar(env, chatId, `📊 Seu painel (privado, não compartilhe):\n${await linkPainel(env)}`);
+        return;
+      }
       if (msg.text === '/start') {
         partes = [{ text: 'oi' }];
       } else {

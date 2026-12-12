@@ -65,7 +65,7 @@ function onOpen() {
     .addItem('Atualizar agora', 'atualizarTudo')
     .addSeparator()
     .addItem('Configurar conexão', 'configurarConexao')
-    .addItem('Ativar atualização automática (15 min)', 'ativarAtualizacaoAutomatica')
+    .addItem('Ativar atualização automática (5 min)', 'ativarAtualizacaoAutomatica')
     .addItem('Desativar atualização automática', 'desativarAtualizacaoAutomatica')
     .addToUi();
 }
@@ -92,8 +92,8 @@ function configurarConexao() {
 
 function ativarAtualizacaoAutomatica() {
   desativarAtualizacaoAutomatica();
-  ScriptApp.newTrigger('atualizarTudo').timeBased().everyMinutes(15).create();
-  SpreadsheetApp.getActive().toast('Atualização automática a cada 15 minutos ativada.', '💰 Controle de Gastos');
+  ScriptApp.newTrigger('atualizarTudo').timeBased().everyMinutes(5).create();
+  SpreadsheetApp.getActive().toast('Atualização automática a cada 5 minutos ativada.', '💰 Controle de Gastos');
 }
 
 function desativarAtualizacaoAutomatica() {

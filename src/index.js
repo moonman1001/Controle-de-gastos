@@ -7,6 +7,7 @@ import { processar, testarAgente } from './agente.js';
 import { normalizarTelefone } from './util.js';
 import { exclusaoDeDados, politicaDePrivacidade } from './paginas.js';
 import { configurarTelegram, webhookTelegram } from './telegram.js';
+import { rotaPainel } from './painel.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -15,6 +16,7 @@ export default {
     if (url.pathname === '/privacidade') return politicaDePrivacidade();
     if (url.pathname === '/exclusao-de-dados') return exclusaoDeDados();
     if (url.pathname === '/admin/webhook') return configurarWebhook(env, url);
+    if (url.pathname === '/painel' || url.pathname.startsWith('/painel/')) return rotaPainel(request, env, url);
     if (url.pathname === '/status') return diagnostico(env);
     if (url.pathname === '/teste-envio') return testeEnvio(env);
     if (url.pathname === '/telegram/setup') return configurarTelegram(env, url);
