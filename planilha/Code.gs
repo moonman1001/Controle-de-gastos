@@ -62,6 +62,7 @@ const FMT_DATAHORA = 'dd/mm/yyyy HH:mm';
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('💰 Controle de Gastos')
+    .addItem('📊 Abrir painel', 'abrirPainel')
     .addItem('Atualizar agora', 'atualizarTudo')
     .addSeparator()
     .addItem('Configurar conexão', 'configurarConexao')
@@ -102,17 +103,51 @@ function desativarAtualizacaoAutomatica() {
     .forEach((t) => ScriptApp.deleteTrigger(t));
 }
 
+// ───────────────────────────── Painel (HTML) ─────────────────────────────
+// Painel.html é o mesmo painel do bot, lendo o Supabase em tempo real.
+
+function abrirPainel() {
+  const html = HtmlService.createHtmlOutputFromFile('Painel').setWidth(1280).setHeight(860);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Controle de Gastos');
+}
+
+// Também funciona como aplicativo da web (Implantar → Nova implantação → App da Web → acesso: "Somente eu").
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Painel')
+    .setTitle('Controle de Gastos')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+function painelDados() {
+  return JSON.stringify({ gastos: buscarGastos_() });
+}
+
+function painelApagar(id) {
+  id = Number(id);
+  if (!Number.isInteger(id)) throw new Error('ID inválido');
+  const { url, headers } = conexao_();
+  headers.Prefer = 'return=representation';
+  const resp = UrlFetchApp.fetch(url + '/rest/v1/gastos?id=eq.' + id, { method: 'delete', headers: headers, muteHttpExceptions: true });
+  if (resp.getResponseCode() !== 200) throw new Error('Supabase ' + resp.getResponseCode());
+  if (!JSON.parse(resp.getContentText()).length) throw new Error('Gasto não encontrado');
+  try { atualizarTudo(); } catch (e) {} // mantém as abas da planilha iguais ao banco
+  return true;
+}
+
 // ───────────────────────────── Dados ─────────────────────────────
 
-function buscarGastos_() {
+function conexao_() {
   const props = PropertiesService.getScriptProperties();
   const url = props.getProperty('SUPABASE_URL');
   const chave = props.getProperty('SUPABASE_KEY');
   if (!url || !chave) throw new Error('Conexão não configurada (menu → Configurar conexão).');
-
   const headers = { apikey: chave };
   if (chave.indexOf('eyJ') === 0) headers.Authorization = 'Bearer ' + chave; // chave antiga (JWT)
+  return { url: url, headers: headers };
+}
 
+function buscarGastos_() {
+  const { url, headers } = conexao_();
   const campos = 'id,data,estabelecimento,descricao,categoria,valor,forma_pagamento,origem,telefone,criado_em';
   const resp = UrlFetchApp.fetch(
     url + '/rest/v1/gastos?select=' + campos + '&order=data.desc,id.desc&limit=10000',
