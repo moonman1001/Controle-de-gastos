@@ -69,7 +69,7 @@ async function diagnostico(env) {
 
   try {
     const r = await fetch(`https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}/${env.PHONE_NUMBER_ID}?fields=display_phone_number`, {
-      headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` },
+      headers: { Authorization: `Bearer ${(env.WHATSAPP_TOKEN || "").trim()}` },
     });
     const j = await r.json();
     ok('WhatsApp (token + Phone number ID)', r.ok, r.ok ? j.display_phone_number : j.error?.message);
@@ -126,7 +126,7 @@ async function configurarWebhook(env, url) {
   if (!/^\d+$/.test(waba)) return new Response('Informe &waba=<ID numérico>', { status: 400 });
 
   const g = `https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}`;
-  const auth = { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' };
+  const auth = { Authorization: `Bearer ${(env.WHATSAPP_TOKEN || "").trim()}`, 'Content-Type': 'application/json' };
   const callback = `${url.origin}/webhook`;
   const ler = async (r) => ({ status: r.status, corpo: await r.text() });
   const resultado = {};

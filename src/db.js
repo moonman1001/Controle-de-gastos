@@ -3,7 +3,7 @@
 // Aceita a Secret key nova (sb_secret_...) ou a service_role antiga (JWT, começa com "eyJ").
 // A chave nova vai só no cabeçalho apikey; a antiga também precisa do Authorization.
 function cabecalhos(env, extra = {}) {
-  const chave = env.SUPABASE_SERVICE_KEY;
+  const chave = (env.SUPABASE_SERVICE_KEY || "").trim();
   const h = { apikey: chave, 'Content-Type': 'application/json', ...extra };
   if (chave && chave.startsWith('eyJ')) h.Authorization = `Bearer ${chave}`;
   return h;

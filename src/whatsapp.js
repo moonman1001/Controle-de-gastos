@@ -5,7 +5,7 @@ import { paraBase64 } from './util.js';
 const graph = (env) => `https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}`;
 
 function auth(env) {
-  return { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` };
+  return { Authorization: `Bearer ${(env.WHATSAPP_TOKEN || "").trim()}` };
 }
 
 export async function enviarTexto(env, para, texto) {
