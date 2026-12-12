@@ -57,7 +57,22 @@ export default {
 // Uso: /admin/webhook?chave=<VERIFY_TOKEN>&waba=<ID da conta do WhatsApp>
 // Sem &aplicar=1 só mostra a configuração atual.
 async function configurarWebhook(env, url) {
-  if (!env.VERIFY_TOKEN || url.searchParams.get('chave') !== env.VERIFY_TOKEN) {
+  const chave = (url.searchParams.get('chave') || '').trim();
+  if (!chave) {
+    // Formulário simples: o navegador cuida da codificação de caracteres especiais
+    return new Response(
+      `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manutenção do webhook</title><style>body{font-family:system-ui;max-width:480px;margin:40px auto;padding:0 16px}input,button{font-size:1rem;padding:8px;width:100%;margin:6px 0 14px;box-sizing:border-box}</style></head>
+<body><h2>Apontar webhook para este Worker</h2>
+<form method="get">
+<label>VERIFY_TOKEN</label><input type="password" name="chave" required autofocus>
+<label>ID da conta do WhatsApp</label><input name="waba" value="${(url.searchParams.get('waba') || '').replace(/\D/g, '')}">
+<input type="hidden" name="aplicar" value="1">
+<button type="submit">Aplicar</button></form></body></html>`,
+      { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+    );
+  }
+  if (!env.VERIFY_TOKEN || chave !== env.VERIFY_TOKEN.trim()) {
     return new Response('Forbidden', { status: 403 });
   }
   const waba = url.searchParams.get('waba') || '';
