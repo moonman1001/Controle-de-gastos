@@ -33,3 +33,13 @@ export function paraBase64(buffer) {
 export function moeda(valor) {
   return Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
+
+// Formato para ENVIAR a um celular brasileiro: recoloca o 9º dígito que o webhook às vezes omite.
+// 55 51 9964-7659 (12 dígitos) -> 55 51 99964-7659 (13 dígitos). Fixos (começam com 2-5) ficam como estão.
+export function telefoneParaEnvio(numero) {
+  const d = String(numero || '').replace(/\D/g, '');
+  if (d.startsWith('55') && d.length === 12 && /[6-9]/.test(d[4])) {
+    return d.slice(0, 4) + '9' + d.slice(4);
+  }
+  return d;
+}

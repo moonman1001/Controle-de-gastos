@@ -1,6 +1,6 @@
 // Integração com a WhatsApp Cloud API (Meta)
 
-import { paraBase64 } from './util.js';
+import { paraBase64, telefoneParaEnvio } from './util.js';
 
 const graph = (env) => `https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}`;
 
@@ -15,7 +15,7 @@ export async function enviarTexto(env, para, texto) {
     body: JSON.stringify({
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
-      to: para,
+      to: telefoneParaEnvio(para),
       type: 'text',
       text: { body: String(texto).slice(0, 4096) },
     }),

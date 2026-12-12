@@ -3,14 +3,16 @@
 // tenta o próximo da lista GEMINI_MODELOS.
 
 const PADRAO = 'gemini-3.8-flash,gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash-lite';
-const TEMPO_POR_TENTATIVA_MS = 9000;
-const TEMPO_TOTAL_MS = 24000; // o Worker tem ~30 s para processar cada mensagem
+const TEMPO_POR_TENTATIVA_MS = 12000;
+const TEMPO_TOTAL_MS = 25000; // o Worker tem ~30 s para processar cada mensagem
 
 function modelos(env) {
-  return (env.GEMINI_MODELOS || env.GEMINI_MODEL || PADRAO)
+  // Os configurados primeiro; os reservas padrão sempre no fim (sem repetir)
+  const lista = `${env.GEMINI_MODELOS || env.GEMINI_MODEL || ''},${PADRAO}`
     .split(',')
     .map((m) => m.trim())
     .filter(Boolean);
+  return [...new Set(lista)];
 }
 
 export async function gerar(env, corpo, inicio = Date.now()) {
