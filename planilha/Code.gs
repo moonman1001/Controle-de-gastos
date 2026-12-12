@@ -50,6 +50,9 @@ const ORIGENS = { foto: '📷 Foto', audio: '🎤 Áudio', texto: '💬 Texto', 
 const CABECALHO = ['ID', 'Data', 'Estabelecimento', 'Descrição', 'Categoria', 'Valor', 'Pagamento', 'Registro', 'Canal', 'Criado em'];
 const LARGURAS  = [60, 100, 220, 260, 130, 120, 110, 110, 100, 140];
 
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
 const FMT_MOEDA = '"R$" #,##0.00';
 const FMT_DATA = 'dd/mm/yyyy';
 const FMT_DATAHORA = 'dd/mm/yyyy HH:mm';
@@ -137,6 +140,11 @@ function atualizarTudo() {
 
   montarAbaGastos_(ss, gastos);
   montarPainel_(ss, gastos);
+
+  // Remove a aba padrão vazia ("Sheet1"/"Página1")
+  ss.getSheets().forEach((a) => {
+    if ([ABA_GASTOS, ABA_PAINEL].indexOf(a.getName()) === -1 && a.getLastRow() === 0 && a.getCharts().length === 0) ss.deleteSheet(a);
+  });
 
   // Painel como primeira aba
   const painel = ss.getSheetByName(ABA_PAINEL);
@@ -261,13 +269,13 @@ function montarPainel_(ss, gastos) {
   const projecao = mediaDia * diasNoMes;
 
   // Título
-  const nomeMes = Utilities.formatDate(hoje, 'America/Sao_Paulo', 'MMMM yyyy');
+  const nomeMes = MESES[hoje.getMonth()] + ' de ' + hoje.getFullYear();
   sh.setRowHeight(1, 18);
   sh.getRange('B2:M2').merge().setValue('Controle de Gastos')
     .setFontSize(22).setFontWeight('bold').setFontColor(COR.primaria);
   sh.setRowHeight(2, 40);
   sh.getRange('B3:M3').merge()
-    .setValue('Resumo de ' + nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1) + '  •  atualizado em ' +
+    .setValue('Resumo de ' + nomeMes + '  •  atualizado em ' +
       Utilities.formatDate(hoje, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm"))
     .setFontSize(10).setFontColor(COR.textoSuave);
   sh.setRowHeight(4, 14);
@@ -287,7 +295,7 @@ function montarPainel_(ss, gastos) {
     sh.getRange(5, col, 1, 3).merge().setValue(c.titulo)
       .setFontSize(9).setFontWeight('bold').setFontColor(COR.textoSuave).setVerticalAlignment('bottom');
     sh.getRange(6, col, 1, 3).merge().setValue(c.valor).setNumberFormat(c.fmt)
-      .setFontSize(20).setFontWeight('bold').setFontColor(COR.primaria).setVerticalAlignment('middle');
+      .setFontSize(18).setFontWeight('bold').setFontColor(COR.primaria).setVerticalAlignment('middle').setHorizontalAlignment('left');
     sh.getRange(7, col, 1, 3).merge().setValue(c.sub)
       .setFontSize(9).setFontColor(c.corSub).setVerticalAlignment('top');
     // barra de destaque à esquerda
@@ -325,6 +333,7 @@ function montarPainel_(ss, gastos) {
     sh.getRange(1, 16, listaCat.length + 1, 2).setValues([['Categoria', 'Total']].concat(listaCat.map((l) => [l[0], l[1]])));
     const pizza = sh.newChart().setChartType(Charts.ChartType.PIE)
       .addRange(sh.getRange(1, 16, listaCat.length + 1, 2))
+      .setHiddenDimensionStrategy(Charts.ChartHiddenDimensionStrategy.SHOW_BOTH)
       .setOption('pieHole', 0.55)
       .setOption('legend', { position: 'right', textStyle: { fontName: FONTE, fontSize: 10, color: COR.texto } })
       .setOption('colors', listaCat.map((l) => CATEGORIAS[l[3]].cor))
@@ -345,12 +354,13 @@ function montarPainel_(ss, gastos) {
     const ini = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
     const fim = new Date(hoje.getFullYear(), hoje.getMonth() - i + 1, 0);
     const total = soma(gastos.filter((g) => { const d = dataLocal_(g.data); return d >= ini && d <= fim; }));
-    meses.push([Utilities.formatDate(ini, 'America/Sao_Paulo', 'MMM/yy'), total]);
+    meses.push([MESES_CURTOS[ini.getMonth()] + '/' + String(ini.getFullYear()).slice(2), total]);
   }
   sh.getRange(1, 19, 7, 2).setValues([['Mês', 'Total']].concat(meses));
   const linhaEvol = Math.max(11 + nCat + 2, 26);
   const colunas = sh.newChart().setChartType(Charts.ChartType.COLUMN)
     .addRange(sh.getRange(1, 19, 7, 2))
+    .setHiddenDimensionStrategy(Charts.ChartHiddenDimensionStrategy.SHOW_BOTH)
     .setOption('legend', { position: 'none' })
     .setOption('colors', [COR.destaque])
     .setOption('backgroundColor', COR.branco)
