@@ -48,7 +48,7 @@ export async function inserirGasto(env, gasto) {
 
 export async function buscarGastos(env, telefone, { inicio, fim, categoria, limite = 1000 } = {}) {
   const p = new URLSearchParams();
-  p.append('select', 'id,data,estabelecimento,descricao,categoria,valor,forma_pagamento,origem,telefone,criado_em');
+  p.append('select', 'id,data,estabelecimento,descricao,categoria,valor,forma_pagamento,origem,telefone,criado_em,comprovante');
   p.append('telefone', filtroDono(telefone));
   if (inicio) p.append('data', `gte.${inicio}`);
   if (fim) p.append('data', `lte.${fim}`);
@@ -56,6 +56,12 @@ export async function buscarGastos(env, telefone, { inicio, fim, categoria, limi
   p.append('order', 'data.desc,id.desc');
   p.append('limit', String(limite));
   return requisicao(env, `gastos?${p.toString()}`);
+}
+
+export async function gastoPorId(env, telefone, id) {
+  const p = new URLSearchParams({ select: 'id,estabelecimento,valor,data,comprovante', id: `eq.${id}`, telefone: filtroDono(telefone) });
+  const linhas = await requisicao(env, `gastos?${p.toString()}`);
+  return linhas[0] || null;
 }
 
 export async function ultimoGasto(env, telefone) {

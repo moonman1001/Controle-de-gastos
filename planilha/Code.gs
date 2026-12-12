@@ -134,6 +134,20 @@ function painelApagar(id) {
   return true;
 }
 
+// Link temporário (5 min) para a foto/PDF do recibo guardado pelo bot
+function painelComprovante(id) {
+  id = Number(id);
+  const { url, headers } = conexao_();
+  const r = UrlFetchApp.fetch(url + '/rest/v1/gastos?select=comprovante&id=eq.' + id, { headers: headers, muteHttpExceptions: true });
+  const linha = JSON.parse(r.getContentText())[0];
+  if (!linha || !linha.comprovante) throw new Error('Este gasto não tem foto ou PDF guardado.');
+  headers['Content-Type'] = 'application/json';
+  const s = UrlFetchApp.fetch(url + '/storage/v1/object/sign/comprovantes/' + linha.comprovante,
+    { method: 'post', headers: headers, payload: JSON.stringify({ expiresIn: 300 }), muteHttpExceptions: true });
+  if (s.getResponseCode() !== 200) throw new Error('Storage ' + s.getResponseCode());
+  return url + '/storage/v1' + JSON.parse(s.getContentText()).signedURL;
+}
+
 // ───────────────────────────── Dados ─────────────────────────────
 
 function conexao_() {
@@ -148,7 +162,7 @@ function conexao_() {
 
 function buscarGastos_() {
   const { url, headers } = conexao_();
-  const campos = 'id,data,estabelecimento,descricao,categoria,valor,forma_pagamento,origem,telefone,criado_em';
+  const campos = 'id,data,estabelecimento,descricao,categoria,valor,forma_pagamento,origem,telefone,criado_em,comprovante';
   const resp = UrlFetchApp.fetch(
     url + '/rest/v1/gastos?select=' + campos + '&order=data.desc,id.desc&limit=10000',
     { headers: headers, muteHttpExceptions: true },

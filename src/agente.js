@@ -2,7 +2,8 @@
 // Serve para foto de recibo, áudio e texto — a IA decide qual ferramenta usar.
 
 import { gerar } from './gemini.js';
-import { apagarGasto, atualizarGasto, buscarGastos, inserirGasto, ultimoGasto } from './db.js';
+import { apagarGasto, atualizarGasto, buscarGastos, gastoPorId, inserirGasto, ultimoGasto } from './db.js';
+import { linkComprovante, salvarComprovante } from './storage.js';
 import { contaDe, diaDaSemana, hojeISO, moeda } from './util.js';
 
 const CATEGORIAS = [
@@ -68,6 +69,15 @@ const FERRAMENTAS = [
     },
   },
   {
+    name: 'ver_comprovante',
+    description: 'Devolve um link temporário (10 min) para ver a foto/PDF do recibo guardado de um gasto.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { id: { type: 'INTEGER', description: 'ID do gasto.' } },
+      required: ['id'],
+    },
+  },
+  {
     name: 'apagar_gasto',
     description: 'Apaga um gasto pelo ID, ou o último registrado.',
     parameters: {
@@ -106,20 +116,31 @@ Regras:
 - Se a imagem estiver ilegível ou não for um comprovante, NÃO invente valores: peça outra foto.
 - Áudio ou texto descrevendo um gasto ("gastei 30 no almoço"): registre. Se faltar o valor, pergunte.
 - Perguntas sobre gastos ("quanto gastei esse mês?", "e com mercado?"): converta o período em datas e use consultar_gastos ou listar_gastos. Nunca chute números: use sempre as ferramentas.
+- "Mostra a nota 12", "ver recibo do Zaffari": use ver_comprovante (descubra o ID com listar_gastos se preciso) e mande o link.
 - "Apaga o último", "apagar 12", "o valor certo era 50": use apagar_gasto ou corrigir_gasto.
 - Após registrar, confirme em poucas linhas: ✅ valor, estabelecimento, categoria, data e o ID, com a dica "para desfazer, mande: apagar <ID>".
 - Seja breve. Use *negrito* com um asterisco de cada lado, sem tabelas Markdown.
 - Se a mensagem não tiver relação com gastos, explique em uma frase o que você sabe fazer.`;
 }
 
-async function executar(env, telefone, origem, nome, args) {
+async function executar(env, telefone, origem, nome, args, anexo) {
   const conta = contaDe(env, telefone); // WhatsApp + Telegram = mesma conta
   switch (nome) {
     case 'registrar_gasto': {
       const valor = Number(args.valor);
       if (!Number.isFinite(valor) || valor <= 0) return { erro: 'Valor inválido.' };
+      // Guarda a foto/PDF uma vez por mensagem (um recibo pode gerar mais de um gasto)
+      if (anexo && anexo.caminho === undefined) {
+        try {
+          anexo.caminho = await salvarComprovante(env, anexo);
+        } catch (e) {
+          console.error('Falha ao guardar comprovante: ' + e.message);
+          anexo.caminho = null;
+        }
+      }
       const registro = await inserirGasto(env, {
         telefone,
+        comprovante: anexo?.caminho || null,
         data: /^\d{4}-\d{2}-\d{2}$/.test(args.data || '') ? args.data : hojeISO(),
         estabelecimento: args.estabelecimento || null,
         descricao: args.descricao || null,
@@ -178,6 +199,13 @@ async function executar(env, telefone, origem, nome, args) {
       };
     }
 
+    case 'ver_comprovante': {
+      const g = await gastoPorId(env, conta, args.id);
+      if (!g) return { erro: `Gasto ${args.id} não encontrado.` };
+      if (!g.comprovante) return { erro: `O gasto ${args.id} não tem foto ou PDF guardado.` };
+      return { id: g.id, estabelecimento: g.estabelecimento, link: await linkComprovante(env, g.comprovante, 600), validade: '10 minutos' };
+    }
+
     case 'apagar_gasto': {
       let id = args.id;
       if (!id && args.ultimo) id = (await ultimoGasto(env, conta))?.id;
@@ -206,6 +234,8 @@ async function executar(env, telefone, origem, nome, args) {
 export async function processar(env, telefone, partes, origem) {
   const contents = [{ role: 'user', parts: partes }];
   const inicio = Date.now();
+  // Foto ou PDF de recibo: guardado junto com o gasto, se ele for registrado
+  const anexo = origem === 'foto' || origem === 'pdf' ? { ...(partes.find((p) => p.inlineData)?.inlineData || {}) } : null;
 
   for (let volta = 0; volta < 6; volta++) {
     const resposta = await gerar(env, {
@@ -230,7 +260,7 @@ export async function processar(env, telefone, partes, origem) {
       const { name, args, id } = p.functionCall;
       let resultado;
       try {
-        resultado = await executar(env, telefone, origem, name, args || {});
+        resultado = await executar(env, telefone, origem, name, args || {}, anexo && anexo.data ? anexo : null);
       } catch (e) {
         console.error(`Erro na ferramenta ${name}:`, e);
         resultado = { erro: 'Falha ao acessar o banco de dados.' };

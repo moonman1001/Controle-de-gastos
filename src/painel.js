@@ -2,7 +2,8 @@
 // Lê direto do Supabase a cada abertura e a cada 30 s — sempre igual ao banco.
 // A chave vem do secret PAINEL_CHAVE ou, se ele não existir, é derivada do token do bot.
 
-import { apagarGasto, buscarGastos } from './db.js';
+import { apagarGasto, buscarGastos, gastoPorId } from './db.js';
+import { linkComprovante } from './storage.js';
 import { identidadesDaConta } from './util.js';
 
 export const URL_PADRAO = 'https://controle-gastos.gatousa.workers.dev';
@@ -39,6 +40,12 @@ export async function rotaPainel(request, env, url) {
   if (url.pathname === '/painel/dados') {
     const gastos = await buscarGastos(env, conta, { limite: 10000 });
     return json({ gastos, gerado_em: new Date().toISOString() });
+  }
+
+  if (url.pathname === '/painel/comprovante') {
+    const g = await gastoPorId(env, conta, Number(url.searchParams.get('id')));
+    if (!g || !g.comprovante) return new Response('Este gasto não tem foto ou PDF guardado.', { status: 404 });
+    return Response.redirect(await linkComprovante(env, g.comprovante, 300), 302);
   }
 
   if (url.pathname === '/painel/apagar' && request.method === 'POST') {
@@ -170,13 +177,17 @@ tr:last-child td{border-bottom:0}
 tbody tr{transition:background .15s}
 tbody tr:hover{background:#FAFBFF}
 .est{font-weight:600}
+.clip{display:none;font-size:13px;cursor:pointer}
 .cdot{display:none;width:8px;height:8px;border-radius:50%;flex:none}
-@media (max-width:640px){.cdot{display:inline-block}}
+@media (max-width:640px){.cdot{display:inline-block}.clip{display:inline}}
 .desc{font-size:12px;color:var(--ink3);margin-top:2px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px}
 .tag i{width:6px;height:6px;border-radius:50%}
 .meta{font-size:12px;color:var(--ink2)}
 .num{text-align:right;font-weight:700;white-space:nowrap}
+.nota{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:9px;font-size:12px;font-weight:600;color:var(--accent);background:#EEF2FF;white-space:nowrap}
+.nota:hover{background:#E0E7FF}
+.nota svg{width:14px;height:14px}
 .del{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--ink3);margin-left:auto}
 .del:hover{background:#FEF2F2;color:var(--bad)}
 .del.confirm{width:auto;padding:0 10px;background:var(--bad);color:#fff;font-size:12px;font-weight:700}
@@ -261,8 +272,8 @@ tbody tr:hover{background:#FAFBFF}
     <div class="chips" id="chips"></div>
     <div style="overflow-x:auto">
       <table>
-        <thead><tr><th>Data</th><th>Estabelecimento</th><th class="hide-xs">Categoria</th><th class="hide-sm">Pagamento</th><th class="hide-sm">Origem</th><th style="text-align:right">Valor</th><th></th></tr></thead>
-        <tbody id="rows"><tr><td colspan="7"><div class="sk" style="height:18px"></div></td></tr></tbody>
+        <thead><tr><th>Data</th><th>Estabelecimento</th><th class="hide-xs">Categoria</th><th class="hide-sm">Pagamento</th><th class="hide-sm">Origem</th><th style="text-align:right">Valor</th><th class="hide-xs">Nota</th><th></th></tr></thead>
+        <tbody id="rows"><tr><td colspan="8"><div class="sk" style="height:18px"></div></td></tr></tbody>
       </table>
     </div>
     <div class="foot"><span id="cnt">&nbsp;</span><span>Total filtrado: <b id="sum">—</b></span></div>
@@ -366,17 +377,23 @@ function tabela(doMes){
     (!q || (g.estabelecimento||'').toLowerCase().includes(q) || (g.descricao||'').toLowerCase().includes(q)));
   $('rows').innerHTML = lista.length ? lista.map(g=>{ const c=CAT[g.categoria]||CAT.outros; const [y,m,d]=g.data.split('-');
     return '<tr><td class="meta">'+d+'/'+m+'</td>'+
-      '<td><div class="est"><i class="cdot" style="background:'+c[1]+'"></i>'+esc(g.estabelecimento||g.descricao||'—')+'</div>'+(g.estabelecimento&&g.descricao?'<div class="desc">'+esc(g.descricao)+'</div>':'')+'</td>'+
+      '<td><div class="est"'+(g.comprovante?' data-nota="'+g.id+'"':'')+'><i class="cdot" style="background:'+c[1]+'"></i>'+esc(g.estabelecimento||g.descricao||'—')+(g.comprovante?'<span class="clip" title="Ver nota">📎</span>':'')+'</div>'+(g.estabelecimento&&g.descricao?'<div class="desc">'+esc(g.descricao)+'</div>':'')+'</td>'+
       '<td class="hide-xs"><span class="tag" style="background:'+c[1]+'1A;color:'+c[1]+'"><i style="background:'+c[1]+'"></i>'+c[0]+'</span></td>'+
       '<td class="meta hide-sm">'+(PAG[g.forma_pagamento]||'—')+'</td>'+
       '<td class="meta hide-sm">'+(ORI[g.origem]||'—')+' <span style="color:#CBD5E1">•</span> '+(String(g.telefone).startsWith('tg:')?'Telegram':'WhatsApp')+'</td>'+
       '<td class="num">'+brl(g.valor)+'</td>'+
+      '<td class="hide-xs">'+(g.comprovante?'<button class="nota" data-id="'+g.id+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Ver nota</button>':'<span style="color:#CBD5E1">—</span>')+'</td>'+
       '<td><button class="del" data-id="'+g.id+'" title="Apagar (ID '+g.id+')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></td></tr>'; }).join('')
-    : '<tr><td colspan="7"><div class="empty">Nenhum gasto encontrado.<br><small>Mande uma foto de recibo, áudio ou texto para o bot.</small></div></td></tr>';
+    : '<tr><td colspan="8"><div class="empty">Nenhum gasto encontrado.<br><small>Mande uma foto de recibo, áudio ou texto para o bot.</small></div></td></tr>';
   $('cnt').textContent = lista.length+(lista.length===1?' lançamento':' lançamentos');
   $('sum').textContent = brl(lista.reduce((s,g)=>s+g.valor,0));
   $('rows').querySelectorAll('.del').forEach(b=>b.onclick=()=>apagar(b));
+  $('rows').querySelectorAll('.nota').forEach(b=>b.onclick=()=>verNota(Number(b.dataset.id)));
+  // no celular, tocar no nome abre a nota (a coluna fica oculta)
+  $('rows').querySelectorAll('.est[data-nota]').forEach(el=>el.onclick=()=>verNota(Number(el.dataset.nota)));
 }
+
+function verNota(id){ window.open('/painel/comprovante?k='+encodeURIComponent(K)+'&id='+id, '_blank'); }
 
 async function apagar(b){
   if(!b.classList.contains('confirm')){ b.classList.add('confirm'); b.textContent='Apagar?'; setTimeout(()=>{ if(b.isConnected&&b.classList.contains('confirm')) render(); },4000); return; }

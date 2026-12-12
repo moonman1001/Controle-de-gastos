@@ -46,3 +46,11 @@ order by mes desc, total desc;
 
 -- Limpeza opcional: apaga IDs de mensagens com mais de 30 dias
 -- delete from mensagens_processadas where recebida_em < now() - interval '30 days';
+
+-- ── Comprovantes (fotos/PDFs dos recibos) ──────────────────────────────
+alter table public.gastos add column if not exists comprovante text;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('comprovantes', 'comprovantes', false, 10485760,
+        array['image/jpeg','image/png','image/webp','image/heic','application/pdf'])
+on conflict (id) do nothing;

@@ -10,6 +10,8 @@ troca("const r = await fetch('/painel/dados?k='+encodeURIComponent(K), {cache:'n
   "const j = JSON.parse(await gs('painelDados'));");
 troca("const r = await fetch('/painel/apagar?k='+encodeURIComponent(K),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:Number(b.dataset.id)})});",
   "const r = { ok: await gs('painelApagar', Number(b.dataset.id)).then(() => true, () => false) };");
+troca("function verNota(id){ window.open('/painel/comprovante?k='+encodeURIComponent(K)+'&id='+id, '_blank'); }",
+  "function verNota(id){ const w = window.open('about:blank', '_blank'); gs('painelComprovante', id).then((u) => { if (w) w.location = u; else window.open(u, '_blank'); }, (e) => { if (w) w.close(); toast(e.message); }); }");
 troca('<p>Telegram • WhatsApp • tempo real</p>', '<p>Google Sheets • dados em tempo real do bot</p>');
 writeFileSync(new URL('../planilha/Painel.html', import.meta.url), '<!-- Gerado por scripts/gerar-painel-gs.mjs a partir de src/painel.js -->\n' + html);
 console.log('Painel.html', html.length, 'bytes');
