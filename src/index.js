@@ -3,7 +3,7 @@
 
 import { assinaturaValida, baixarMidia, enviarTexto, marcarComoLida } from './whatsapp.js';
 import { marcarMensagem } from './db.js';
-import { processar } from './agente.js';
+import { processar, testarAgente } from './agente.js';
 import { normalizarTelefone } from './util.js';
 import { exclusaoDeDados, politicaDePrivacidade } from './paginas.js';
 
@@ -46,7 +46,7 @@ export default {
       }
 
       // Responde 200 na hora (a Meta reenvia se demorar) e processa em segundo plano
-      ctx.waitUntil(tratarEvento(env, corpo).catch((e) => console.error('Erro no evento:', e)));
+      ctx.waitUntil(tratarEvento(env, corpo).catch((e) => console.error('Erro no evento: ' + (e && e.message ? e.message : String(e)))));
       return new Response('EVENT_RECEIVED', { status: 200 });
     }
 
@@ -95,6 +95,13 @@ async function diagnostico(env) {
     ok(`Gemini (chave + modelo ${modelo})`, r.ok, r.ok ? 'OK' : `${r.status} ${(await r.text()).slice(0, 150)}`);
   } catch (e) {
     ok('Gemini', false, String(e.message || e));
+  }
+
+  try {
+    const resposta = await testarAgente(env);
+    ok('Agente (Gemini + ferramentas)', true, resposta.slice(0, 200));
+  } catch (e) {
+    ok('Agente (Gemini + ferramentas)', false, String(e.message || e).slice(0, 600));
   }
 
   return new Response(linhas.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
@@ -250,7 +257,7 @@ async function tratarMensagem(env, msg) {
     const resposta = await processar(env, normalizarTelefone(de), partes, origem);
     await enviarTexto(env, de, resposta);
   } catch (e) {
-    console.error('Erro ao processar mensagem:', e);
+    console.error('Erro ao processar mensagem: ' + (e && e.message ? e.message : String(e)));
     await enviarTexto(env, de, '⚠️ Tive um problema para processar essa mensagem. Tente de novo em instantes.').catch(() => {});
   }
 }

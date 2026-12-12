@@ -240,3 +240,16 @@ export async function processar(env, telefone, partes, origem) {
 
   return 'Essa demorou mais do que o esperado. Pode tentar de novo?';
 }
+
+// Usado pela página /status: uma chamada real ao Gemini com as ferramentas, sem gravar nada
+export async function testarAgente(env) {
+  const resposta = await gerar(env, {
+    systemInstruction: { parts: [{ text: instrucoes() }] },
+    contents: [{ role: 'user', parts: [{ text: 'oi' }] }],
+    tools: [{ functionDeclarations: FERRAMENTAS }],
+  });
+  const partes = resposta.parts || [];
+  const chamada = partes.find((p) => p.functionCall);
+  if (chamada) return `chamou ${chamada.functionCall.name}`;
+  return partes.filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim() || '(sem texto)';
+}
