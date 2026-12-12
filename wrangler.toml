@@ -4,7 +4,8 @@ compatibility_date = "2026-12-01"
 
 [vars]
 GRAPH_VERSION = "v27.0"
-GEMINI_MODEL = "gemini-3.8-flash"
+# Modelos em ordem de preferência; se um estiver sobrecarregado, usa o próximo.
+GEMINI_MODELOS = "gemini-3.8-flash,gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash-lite"
 # Números que podem usar o bot, separados por vírgula (com 55 + DDD).
 NUMEROS_AUTORIZADOS = "5551999647659"
 

@@ -204,13 +204,14 @@ async function executar(env, telefone, origem, nome, args) {
 
 export async function processar(env, telefone, partes, origem) {
   const contents = [{ role: 'user', parts: partes }];
+  const inicio = Date.now();
 
   for (let volta = 0; volta < 6; volta++) {
     const resposta = await gerar(env, {
       systemInstruction: { parts: [{ text: instrucoes() }] },
       contents,
       tools: [{ functionDeclarations: FERRAMENTAS }],
-    });
+    }, inicio);
     contents.push(resposta); // devolve exatamente o que o modelo mandou (inclui thought signatures)
 
     const chamadas = (resposta.parts || []).filter((p) => p.functionCall);

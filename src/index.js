@@ -88,7 +88,7 @@ async function diagnostico(env) {
   }
 
   try {
-    const modelo = env.GEMINI_MODEL || 'gemini-3.8-flash';
+    const modelo = (env.GEMINI_MODELOS || env.GEMINI_MODEL || 'gemini-3.8-flash').split(',')[0].trim();
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}`, {
       headers: { 'x-goog-api-key': env.GEMINI_API_KEY },
     });
@@ -258,6 +258,6 @@ async function tratarMensagem(env, msg) {
     await enviarTexto(env, de, resposta);
   } catch (e) {
     console.error('Erro ao processar mensagem: ' + (e && e.message ? e.message : String(e)));
-    await enviarTexto(env, de, '⚠️ Tive um problema para processar essa mensagem. Tente de novo em instantes.').catch(() => {});
+    await enviarTexto(env, de, String(e.message || '').startsWith('Gemini indisponível') ? '⏳ A IA está sobrecarregada agora. Tente de novo em 1 minuto.' : '⚠️ Tive um problema para processar essa mensagem. Tente de novo em instantes.').catch(() => {});
   }
 }
