@@ -2,7 +2,7 @@
 // Se um modelo estiver sobrecarregado (429/500/503), lento ou indisponível (404),
 // tenta o próximo da lista GEMINI_MODELOS.
 
-const PADRAO = 'gemini-3.8-flash,gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash-lite';
+const PADRAO = 'gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash,gemini-3.7-flash';
 const TEMPO_POR_TENTATIVA_MS = 12000;
 const TEMPO_TOTAL_MS = 25000; // o Worker tem ~30 s para processar cada mensagem
 
