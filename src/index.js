@@ -15,6 +15,7 @@ export default {
     if (url.pathname === '/exclusao-de-dados') return exclusaoDeDados();
     if (url.pathname === '/admin/webhook') return configurarWebhook(env, url);
     if (url.pathname === '/status') return diagnostico(env);
+    if (url.pathname === '/teste-envio') return testeEnvio(env);
 
     if (url.pathname !== '/webhook') {
       return new Response('Controle de Gastos no ar.', { status: 200 });
@@ -53,6 +54,27 @@ export default {
     return new Response('Method not allowed', { status: 405 });
   },
 };
+
+// Envia uma mensagem de teste para o(s) número(s) autorizado(s) e mostra a resposta da API
+async function testeEnvio(env) {
+  const { telefoneParaEnvio } = await import('./util.js');
+  const numeros = (env.NUMEROS_AUTORIZADOS || '').split(',').map((n) => n.trim()).filter(Boolean);
+  const saida = [];
+  for (const n of numeros) {
+    const r = await fetch(`https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}/${env.PHONE_NUMBER_ID}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${(env.WHATSAPP_TOKEN || '').trim()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: telefoneParaEnvio(n),
+        type: 'text',
+        text: { body: '✅ Teste de envio do Controle de Gastos' },
+      }),
+    });
+    saida.push(`para ${telefoneParaEnvio(n)} → ${r.status} ${await r.text()}`);
+  }
+  return new Response(saida.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}
 
 // Diagnóstico: testa cada integração e mostra só ✅/❌ (nunca os valores dos segredos)
 async function diagnostico(env) {
@@ -190,7 +212,11 @@ async function tratarEvento(env, corpo) {
   for (const entry of corpo.entry || []) {
     for (const change of entry.changes || []) {
       const valor = change.value;
-      if (!valor?.messages) continue; // ignora atualizações de status (entregue, lido...)
+      for (const st of valor?.statuses || []) {
+        const erro = (st.errors || []).map((e) => `${e.code} ${e.title || ''} ${e.error_data?.details || e.message || ''}`).join(' | ');
+        (st.status === 'failed' ? console.error : console.log)(`Status ${st.status} para ${st.recipient_id}${erro ? ' — ' + erro : ''}`);
+      }
+      if (!valor?.messages) continue;
       for (const msg of valor.messages) {
         await tratarMensagem(env, msg);
       }
@@ -208,6 +234,7 @@ function autorizado(env, telefone) {
 
 async function tratarMensagem(env, msg) {
   const de = msg.from;
+  console.log(`Mensagem recebida: tipo=${msg.type} de=${de} id=${msg.id}`);
 
   if (!autorizado(env, de)) {
     console.log('Mensagem de número não autorizado:', de);

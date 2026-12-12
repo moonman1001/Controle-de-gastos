@@ -20,7 +20,9 @@ export async function enviarTexto(env, para, texto) {
       text: { body: String(texto).slice(0, 4096) },
     }),
   });
-  if (!r.ok) throw new Error(`WhatsApp envio ${r.status}: ${await r.text()}`);
+  const corpo = await r.text();
+  if (!r.ok) throw new Error(`WhatsApp envio ${r.status}: ${corpo}`);
+  console.log(`Resposta enviada para ${telefoneParaEnvio(para)}: ${corpo.slice(0, 200)}`);
 }
 
 export async function marcarComoLida(env, messageId) {
