@@ -13,6 +13,7 @@ export default {
 
     if (url.pathname === '/privacidade') return politicaDePrivacidade();
     if (url.pathname === '/exclusao-de-dados') return exclusaoDeDados();
+    if (url.pathname === '/admin/webhook') return configurarWebhook(env, url);
 
     if (url.pathname !== '/webhook') {
       return new Response('Controle de Gastos no ar.', { status: 200 });
@@ -51,6 +52,51 @@ export default {
     return new Response('Method not allowed', { status: 405 });
   },
 };
+
+// Rota de manutenção: aponta o webhook da conta do WhatsApp e do número para este Worker.
+// Uso: /admin/webhook?chave=<VERIFY_TOKEN>&waba=<ID da conta do WhatsApp>
+// Sem &aplicar=1 só mostra a configuração atual.
+async function configurarWebhook(env, url) {
+  if (!env.VERIFY_TOKEN || url.searchParams.get('chave') !== env.VERIFY_TOKEN) {
+    return new Response('Forbidden', { status: 403 });
+  }
+  const waba = url.searchParams.get('waba') || '';
+  if (!/^\d+$/.test(waba)) return new Response('Informe &waba=<ID numérico>', { status: 400 });
+
+  const g = `https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}`;
+  const auth = { Authorization: `Bearer ${env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' };
+  const callback = `${url.origin}/webhook`;
+  const ler = async (r) => ({ status: r.status, corpo: await r.text() });
+  const resultado = {};
+
+  if (url.searchParams.get('aplicar') === '1') {
+    resultado.assinar_waba = await ler(
+      await fetch(`${g}/${waba}/subscribed_apps`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ override_callback_uri: callback, verify_token: env.VERIFY_TOKEN }),
+      }),
+    );
+    resultado.override_numero = await ler(
+      await fetch(`${g}/${env.PHONE_NUMBER_ID}`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({
+          webhook_configuration: { override_callback_uri: callback, verify_token: env.VERIFY_TOKEN },
+        }),
+      }),
+    );
+  }
+
+  resultado.apps_assinados = await ler(await fetch(`${g}/${waba}/subscribed_apps`, { headers: auth }));
+  resultado.numero = await ler(
+    await fetch(`${g}/${env.PHONE_NUMBER_ID}?fields=display_phone_number,webhook_configuration`, { headers: auth }),
+  );
+
+  return new Response(JSON.stringify(resultado, null, 2), {
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  });
+}
 
 async function tratarEvento(env, corpo) {
   for (const entry of corpo.entry || []) {
