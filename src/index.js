@@ -90,11 +90,11 @@ async function diagnostico(env) {
   }
 
   try {
-    const r = await fetch(`https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}/${env.PHONE_NUMBER_ID}?fields=display_phone_number`, {
+    const r = await fetch(`https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}/${env.PHONE_NUMBER_ID}?fields=display_phone_number,verified_name,status,name_status,code_verification_status,platform_type,quality_rating`, {
       headers: { Authorization: `Bearer ${(env.WHATSAPP_TOKEN || "").trim()}` },
     });
     const j = await r.json();
-    ok('WhatsApp (token + Phone number ID)', r.ok, r.ok ? j.display_phone_number : j.error?.message);
+    ok("WhatsApp (token + Phone number ID)", r.ok, r.ok ? `${j.display_phone_number} nome=${j.verified_name} status=${j.status} nome_status=${j.name_status} verificacao=${j.code_verification_status} plataforma=${j.platform_type} qualidade=${j.quality_rating}` : j.error?.message);
   } catch (e) {
     ok('WhatsApp', false, String(e.message || e));
   }
