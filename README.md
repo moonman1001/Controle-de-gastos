@@ -26,7 +26,7 @@ controle-gastos/
 2. Abra o **SQL Editor**, cole o conteúdo de `supabase/schema.sql` e rode.
 3. Em **Project Settings → API**, copie:
    - **Project URL** → `SUPABASE_URL`
-   - **service_role key** → `SUPABASE_SERVICE_KEY` (não use a `anon`; essa chave fica só no Worker)
+   - **Secret key** (`sb_secret_...`, em API Keys) → `SUPABASE_SERVICE_KEY` (não use a publishable; essa chave fica só no Worker)
 
 ## 2. Gemini
 

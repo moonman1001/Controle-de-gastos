@@ -1,12 +1,12 @@
 // Acesso ao Supabase via REST (PostgREST), sem SDK
 
+// Aceita a Secret key nova (sb_secret_...) ou a service_role antiga (JWT, começa com "eyJ").
+// A chave nova vai só no cabeçalho apikey; a antiga também precisa do Authorization.
 function cabecalhos(env, extra = {}) {
-  return {
-    apikey: env.SUPABASE_SERVICE_KEY,
-    Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}`,
-    'Content-Type': 'application/json',
-    ...extra,
-  };
+  const chave = env.SUPABASE_SERVICE_KEY;
+  const h = { apikey: chave, 'Content-Type': 'application/json', ...extra };
+  if (chave && chave.startsWith('eyJ')) h.Authorization = `Bearer ${chave}`;
+  return h;
 }
 
 async function requisicao(env, caminho, opcoes = {}) {
