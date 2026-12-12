@@ -66,7 +66,7 @@ function onOpen() {
     .addItem('Atualizar agora', 'atualizarTudo')
     .addSeparator()
     .addItem('Configurar conexão', 'configurarConexao')
-    .addItem('Ativar atualização automática (5 min)', 'ativarAtualizacaoAutomatica')
+    .addItem('Ativar atualização automática', 'ativarAtualizacaoAutomatica')
     .addItem('Desativar atualização automática', 'desativarAtualizacaoAutomatica')
     .addToUi();
 }
@@ -91,16 +91,30 @@ function configurarConexao() {
   }
 }
 
+// A cada 5 min só CONFERE o banco; a planilha é reconstruída apenas se algo mudou
 function ativarAtualizacaoAutomatica() {
   desativarAtualizacaoAutomatica();
-  ScriptApp.newTrigger('atualizarTudo').timeBased().everyMinutes(5).create();
-  SpreadsheetApp.getActive().toast('Atualização automática a cada 5 minutos ativada.', '💰 Controle de Gastos');
+  ScriptApp.newTrigger('atualizarSeMudou').timeBased().everyMinutes(5).create();
+  SpreadsheetApp.getActive().toast('A planilha será atualizada sempre que houver um gasto novo, apagado ou corrigido.', '💰 Controle de Gastos');
 }
 
 function desativarAtualizacaoAutomatica() {
   ScriptApp.getProjectTriggers()
-    .filter((t) => t.getHandlerFunction() === 'atualizarTudo')
+    .filter((t) => ['atualizarTudo', 'atualizarSeMudou'].indexOf(t.getHandlerFunction()) !== -1)
     .forEach((t) => ScriptApp.deleteTrigger(t));
+}
+
+function assinatura_(gastos) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(gastos));
+  return Utilities.base64Encode(bytes);
+}
+
+function atualizarSeMudou() {
+  const gastos = buscarGastos_();
+  const props = PropertiesService.getScriptProperties();
+  const nova = assinatura_(gastos);
+  if (props.getProperty('ULTIMA_ASSINATURA') === nova) return; // nada mudou: não mexe na planilha
+  montarTudo_(gastos);
 }
 
 // ───────────────────────────── Painel (HTML) ─────────────────────────────
@@ -182,7 +196,10 @@ function dataLocal_(iso) {
 // ───────────────────────────── Atualização ─────────────────────────────
 
 function atualizarTudo() {
-  const gastos = buscarGastos_();
+  montarTudo_(buscarGastos_());
+}
+
+function montarTudo_(gastos) {
   const ss = SpreadsheetApp.getActive();
   ss.setSpreadsheetLocale('pt_BR');
   ss.setSpreadsheetTimeZone('America/Sao_Paulo');
@@ -200,6 +217,7 @@ function atualizarTudo() {
   ss.setActiveSheet(painel);
   ss.moveActiveSheet(1);
 
+  PropertiesService.getScriptProperties().setProperty('ULTIMA_ASSINATURA', assinatura_(gastos));
   try { ss.toast(gastos.length + ' gastos sincronizados.', '💰 Controle de Gastos', 4); } catch (e) {}
 }
 
