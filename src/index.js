@@ -5,10 +5,14 @@ import { assinaturaValida, baixarMidia, enviarTexto, marcarComoLida } from './wh
 import { marcarMensagem } from './db.js';
 import { processar } from './agente.js';
 import { normalizarTelefone } from './util.js';
+import { exclusaoDeDados, politicaDePrivacidade } from './paginas.js';
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (url.pathname === '/privacidade') return politicaDePrivacidade();
+    if (url.pathname === '/exclusao-de-dados') return exclusaoDeDados();
 
     if (url.pathname !== '/webhook') {
       return new Response('Controle de Gastos no ar.', { status: 200 });
