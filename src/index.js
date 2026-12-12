@@ -6,6 +6,7 @@ import { marcarMensagem } from './db.js';
 import { processar, testarAgente } from './agente.js';
 import { normalizarTelefone } from './util.js';
 import { exclusaoDeDados, politicaDePrivacidade } from './paginas.js';
+import { configurarTelegram, webhookTelegram } from './telegram.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -16,6 +17,8 @@ export default {
     if (url.pathname === '/admin/webhook') return configurarWebhook(env, url);
     if (url.pathname === '/status') return diagnostico(env);
     if (url.pathname === '/teste-envio') return testeEnvio(env);
+    if (url.pathname === '/telegram/setup') return configurarTelegram(env, url);
+    if (url.pathname === '/telegram' && request.method === 'POST') return webhookTelegram(request, env, ctx);
 
     if (url.pathname !== '/webhook') {
       return new Response('Controle de Gastos no ar.', { status: 200 });

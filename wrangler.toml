@@ -9,6 +9,9 @@ GEMINI_MODELOS = "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash,gemini
 # Números que podem usar o bot, separados por vírgula (com 55 + DDD).
 NUMEROS_AUTORIZADOS = "5551996020862"
 
+# IDs numéricos do Telegram autorizados (o bot informa o seu ID na primeira mensagem)
+TELEGRAM_AUTORIZADOS = ""
+
 [observability]
 enabled = true
 

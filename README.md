@@ -102,3 +102,13 @@ Para testar, mande "oi" do seu celular para o número de teste. Acompanhe os log
 - **Limite de CPU do plano grátis da Cloudflare (10 ms):** converter fotos grandes para base64 pode estourar esse limite. Se aparecer `Exceeded CPU Limit` nos logs, o plano Workers Paid (US$ 5/mês) resolve.
 - **Segurança:** o Worker só aceita POSTs assinados pela Meta (`APP_SECRET`) e só responde aos números em `NUMEROS_AUTORIZADOS`.
 - **Ver os dados:** no Supabase, abra a tabela `gastos` ou a view `resumo_mensal`.
+
+---
+
+## Canal Telegram (alternativa ao WhatsApp)
+
+1. No Telegram, fale com **@BotFather** → `/newbot` → escolha nome e usuário → copie o token.
+2. Cloudflare → Worker → Settings → Variables and Secrets → adicione o secret **`TELEGRAM_BOT_TOKEN`**.
+3. Abra `https://<seu-worker>/telegram/setup` uma vez (ativa o webhook).
+4. Mande "oi" para o bot. Ele responde com o seu **ID do Telegram**.
+5. Coloque esse ID em `TELEGRAM_AUTORIZADOS` no `wrangler.toml` (ou no painel) e faça o deploy.
