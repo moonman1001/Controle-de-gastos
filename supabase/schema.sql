@@ -27,8 +27,13 @@ create table if not exists mensagens_processadas (
 alter table gastos                enable row level security;
 alter table mensagens_processadas enable row level security;
 
+-- Acesso pela API REST: só a service_role (usada pelo Worker).
+grant usage on schema public to service_role;
+grant select, insert, update, delete on gastos, mensagens_processadas to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
 -- Visão de apoio para conferir no painel do Supabase
-create or replace view resumo_mensal as
+create or replace view resumo_mensal with (security_invoker = true) as
 select
   telefone,
   date_trunc('month', data)::date as mes,
