@@ -13,6 +13,12 @@ NUMEROS_AUTORIZADOS = "5551996020862"
 TELEGRAM_AUTORIZADOS = "9189860649"
 
 # Reprocessa a fila de mensagens pendentes (quando a IA estava sobrecarregada)
+# Páginas HTML importadas como texto (app.html)
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
 [triggers]
 crons = ["*/3 * * * *"]
 

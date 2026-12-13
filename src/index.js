@@ -10,6 +10,7 @@ import { exclusaoDeDados, politicaDePrivacidade } from './paginas.js';
 import { configurarTelegram, webhookTelegram } from './telegram.js';
 import { chavePainel, rotaPainel } from './painel.js';
 import { linkNfce, montarNfce } from './nfce.js';
+import { rotaApp } from './app.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -18,6 +19,7 @@ export default {
     if (url.pathname === '/privacidade') return politicaDePrivacidade();
     if (url.pathname === '/exclusao-de-dados') return exclusaoDeDados();
     if (url.pathname === '/painel' || url.pathname.startsWith('/painel/')) return rotaPainel(request, env, url);
+    if (url.pathname === '/app' || url.pathname.startsWith('/app/')) return rotaApp(request, env, url);
     if (url.pathname === '/status') {
       const k = url.searchParams.get('k') || '';
       if (!k || k !== (await chavePainel(env))) return new Response('Forbidden', { status: 403 });

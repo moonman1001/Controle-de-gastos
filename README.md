@@ -112,3 +112,14 @@ Para testar, mande "oi" do seu celular para o número de teste. Acompanhe os log
 3. Abra `https://<seu-worker>/telegram/setup` uma vez (ativa o webhook).
 4. Mande "oi" para o bot. Ele responde com o seu **ID do Telegram**.
 5. Coloque esse ID em `TELEGRAM_AUTORIZADOS` no `wrangler.toml` (ou no painel) e faça o deploy.
+
+## App no celular (sem Telegram) e Atalhos da Siri
+
+- Peça o link ao bot do Telegram com `/app` (ou use `/app?k=<mesma chave do painel>`).
+- iPhone: abra no **Safari** → Compartilhar → **Adicionar à Tela de Início**.
+- Botões: **Foto do cupom**, **QR Code** (lido no próprio celular → dados da SEFAZ), **Áudio** e **Texto ou pergunta**.
+- Os gastos do app entram na mesma conta (dono `app`) e aparecem no painel, na planilha e nas consultas pelo Telegram.
+
+### Siri — `POST /app/registrar?k=<chave>&formato=texto`
+Aceita: arquivo bruto (`image/*`, `application/pdf`), `multipart/form-data` (campo `arquivo`), texto puro
+(ditado ou link do QR Code) ou JSON `{tipo, data(base64), mime, texto}`. Com `formato=texto` a resposta é texto simples.

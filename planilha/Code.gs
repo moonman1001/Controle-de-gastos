@@ -244,7 +244,7 @@ function montarAbaGastos_(ss, gastos) {
     Number(g.valor),
     PAGAMENTOS[g.forma_pagamento] || '—',
     ORIGENS[g.origem] || g.origem || '—',
-    String(g.telefone || '').indexOf('tg:') === 0 ? 'Telegram' : 'WhatsApp',
+    String(g.telefone) === 'app' ? 'App' : String(g.telefone || '').indexOf('tg:') === 0 ? 'Telegram' : 'WhatsApp',
     g.criado_em ? new Date(g.criado_em) : '',
   ]);
 

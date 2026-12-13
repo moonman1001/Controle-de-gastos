@@ -49,7 +49,7 @@ export function telefoneParaEnvio(numero) {
 export function identidadesDaConta(env) {
   const wa = (env.NUMEROS_AUTORIZADOS || '').split(',').map((s) => normalizarTelefone(s)).filter(Boolean);
   const tg = (env.TELEGRAM_AUTORIZADOS || '').split(',').map((s) => s.trim()).filter(Boolean).map((id) => `tg:${id}`);
-  return [...new Set([...wa, ...tg])];
+  return [...new Set([...wa, ...tg, 'app'])]; // 'app' = gastos lançados pelo app/Siri
 }
 
 export function contaDe(env, identificador) {

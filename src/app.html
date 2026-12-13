@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0B1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gastos">
+<link rel="apple-touch-icon" href="/app/icone-180.png">
+<link rel="icon" type="image/png" href="/app/icone-192.png">
+<link rel="manifest" href="/app/manifest.webmanifest?k=__K__">
+<title>Gastos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F4F6FB;--card:#fff;--ink:#0F172A;--ink2:#475569;--ink3:#94A3B8;--line:#E6EAF2;--accent:#4F46E5;--accent2:#7C3AED;--good:#059669;--bad:#DC2626;
+  --safe-t:env(safe-area-inset-top);--safe-b:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg)}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1;min-height:100vh;padding-bottom:calc(24px + var(--safe-b))}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+textarea{font:inherit;color:inherit}
+.hero{background:radial-gradient(900px 300px at 0% -10%,#3B32C8 0%,transparent 60%),radial-gradient(700px 300px at 100% 0%,#6D28D9 0%,transparent 55%),#0B1020;
+  color:#fff;padding:calc(18px + var(--safe-t)) 20px 84px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
+.brand img{width:32px;height:32px;border-radius:9px}
+.link{font-size:13px;font-weight:600;color:#C7D2FE;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);text-decoration:none}
+.tot{margin-top:24px}
+.tot small{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:#A5B4FC;font-weight:600}
+.tot div{font-size:38px;font-weight:800;letter-spacing:-.03em;margin-top:4px}
+.tot span{font-size:13px;color:#A5B4FC}
+main{padding:0 16px;margin-top:-64px}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.acao{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 16px;text-align:left;box-shadow:0 1px 2px rgba(15,23,42,.04),0 10px 26px -14px rgba(15,23,42,.18);
+  display:flex;flex-direction:column;gap:12px;transition:transform .12s}
+.acao:active{transform:scale(.97)}
+.acao .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center}
+.acao .ic svg{width:24px;height:24px}
+.acao b{font-size:15.5px;font-weight:700}
+.acao small{display:block;font-size:12px;color:var(--ink3);margin-top:2px}
+.acao.principal{grid-column:1/-1;flex-direction:row;align-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:0}
+.acao.principal .ic{background:rgba(255,255,255,.18)}
+.acao.principal small{color:#E0E7FF}
+.c1{background:#EEF2FF;color:var(--accent)}.c2{background:#ECFDF5;color:#059669}.c3{background:#FFF7ED;color:#EA580C}
+.galeria{display:block;text-align:center;margin:12px auto 0;font-size:13px;font-weight:600;color:var(--accent)}
+.res{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;font-size:14.5px;line-height:1.5;display:none;box-shadow:0 8px 24px -16px rgba(15,23,42,.2)}
+.res.show{display:block;animation:sobe .25s ease}
+.res.ok{border-color:#A7F3D0;background:#F0FDF9}
+.res.erro{border-color:#FECACA;background:#FEF2F2}
+.res .carregando{display:flex;align-items:center;gap:12px;color:var(--ink2)}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid #E0E7FF;border-top-color:var(--accent);animation:gira .8s linear infinite;flex:none}
+@keyframes gira{to{transform:rotate(360deg)}}
+@keyframes sobe{from{opacity:0;transform:translateY(8px)}}
+h2{font-size:15px;font-weight:700;margin:26px 4px 10px;display:flex;justify-content:space-between;align-items:baseline}
+h2 a{font-size:13px;color:var(--accent);text-decoration:none;font-weight:600}
+.lista{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.item{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:13px 14px;border-bottom:1px solid #F1F4F9}
+.item:last-child{border-bottom:0}
+.item i{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-style:normal;font-size:16px}
+.item .n{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .m{font-size:12px;color:var(--ink3);margin-top:2px}
+.item .v{font-weight:700;font-size:14px;white-space:nowrap}
+.vazio{padding:28px;text-align:center;color:var(--ink3);font-size:14px}
+/* Folhas (modais) */
+.fundo{position:fixed;inset:0;background:rgba(11,16,32,.55);backdrop-filter:blur(4px);display:none;z-index:10}
+.folha{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:18px 18px calc(18px + var(--safe-b));z-index:11;
+  transform:translateY(110%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s;max-height:92vh;overflow:auto}
+.folha.abre{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.folha .alca{width:40px;height:5px;border-radius:3px;background:#E2E8F0;margin:0 auto 14px}
+.folha h3{font-size:18px;font-weight:700;margin-bottom:4px}
+.folha p{font-size:13.5px;color:var(--ink2);margin-bottom:14px}
+.folha textarea{width:100%;min-height:110px;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:16px;resize:none;outline:none;background:#F8FAFC}
+.folha textarea:focus{border-color:#A5B4FC;background:#fff;box-shadow:0 0 0 4px #EEF2FF}
+.btn{width:100%;height:50px;border-radius:14px;background:var(--accent);color:#fff;font-weight:700;font-size:16px;margin-top:12px}
+.btn.sec{background:#F1F5F9;color:var(--ink)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{font-size:12.5px;font-weight:600;padding:7px 11px;border-radius:999px;background:#F1F5F9;color:var(--ink2)}
+.camera{position:relative;width:100%;aspect-ratio:3/4;max-height:58vh;border-radius:18px;overflow:hidden;background:#000}
+.camera video{width:100%;height:100%;object-fit:cover}
+.mira{position:absolute;inset:18%;border:3px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.gravar{width:96px;height:96px;border-radius:50%;margin:18px auto 8px;display:grid;place-items:center;background:#FEE2E2;color:var(--bad)}
+.gravar span{width:64px;height:64px;border-radius:50%;background:var(--bad);display:grid;place-items:center;color:#fff}
+.gravar.on span{border-radius:14px;width:44px;height:44px;animation:pulsa 1.2s infinite}
+@keyframes pulsa{50%{opacity:.6}}
+.tempo{text-align:center;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.dica{text-align:center;font-size:13px;color:var(--ink3);margin-top:4px}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="top">
+    <div class="brand"><img src="/app/icone-180.png" alt="">Gastos</div>
+    <a class="link" id="painel" href="#">Painel completo</a>
+  </div>
+  <div class="tot"><small>Gasto no mês</small><div id="total">—</div><span id="sub">&nbsp;</span></div>
+</header>
+
+<main>
+  <section class="acoes">
+    <button class="acao principal" id="bFoto">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+      <span><b>Foto do cupom</b><small>Tire a foto e eu registro</small></span>
+    </button>
+    <button class="acao" id="bQr">
+      <span class="ic c1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></span>
+      <span><b>QR Code</b><small>Dados da SEFAZ</small></span>
+    </button>
+    <button class="acao" id="bAudio">
+      <span class="ic c3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+      <span><b>Áudio</b><small>Fale o gasto</small></span>
+    </button>
+    <button class="acao" id="bTexto" style="grid-column:1/-1;flex-direction:row;align-items:center">
+      <span class="ic c2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg></span>
+      <span><b>Texto ou pergunta</b><small>"almoço 32 no débito" • "quanto gastei no mês?"</small></span>
+    </button>
+  </section>
+  <label class="galeria">ou escolha uma foto/PDF já salvo<input type="file" id="arquivo" accept="image/*,application/pdf" hidden></label>
+  <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+
+  <div class="res" id="res"></div>
+
+  <h2>Últimos gastos <a id="verTodos" href="#">ver todos</a></h2>
+  <div class="lista" id="lista"><div class="vazio">Carregando…</div></div>
+</main>
+
+<div class="fundo" id="fundo"></div>
+
+<div class="folha" id="fTexto">
+  <div class="alca"></div>
+  <h3>Texto ou pergunta</h3>
+  <p>Escreva ou toque no microfone do teclado para ditar.</p>
+  <textarea id="txt" placeholder="Ex.: gastei 45,90 na farmácia no pix"></textarea>
+  <div class="chips">
+    <button class="chip" data-t="Quanto gastei este mês?">Quanto gastei este mês?</button>
+    <button class="chip" data-t="Quanto gastei por categoria este mês?">Por categoria</button>
+    <button class="chip" data-t="Apaga o último gasto">Apagar o último</button>
+  </div>
+  <button class="btn" id="enviarTxt">Enviar</button>
+</div>
+
+<div class="folha" id="fQr">
+  <div class="alca"></div>
+  <h3>Aponte para o QR Code</h3>
+  <p>O do rodapé do cupom fiscal (NFC-e).</p>
+  <div class="camera"><video id="video" playsinline muted></video><div class="mira"></div></div>
+  <label class="btn sec" style="display:grid;place-items:center">Ler de uma foto<input type="file" id="qrFoto" accept="image/*" hidden></label>
+  <button class="btn sec" id="fecharQr">Cancelar</button>
+</div>
+
+<div class="folha" id="fAudio">
+  <div class="alca"></div>
+  <h3>Fale o gasto</h3>
+  <p>Ex.: "Gastei 120 reais no mercado no cartão de crédito".</p>
+  <button class="gravar" id="gravar"><span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span></button>
+  <div class="tempo" id="tempo">0:00</div>
+  <div class="dica" id="dicaAudio">Toque para gravar • máximo 60 s</div>
+  <button class="btn sec" id="fecharAudio">Cancelar</button>
+</div>
+
+<script>
+var K = '__K__';
+var CAT = {alimentacao:['Alimentação','#F97316','🍽️'],mercado:['Mercado','#10B981','🛒'],transporte:['Transporte','#3B82F6','🚗'],combustivel:['Combustível','#0EA5E9','⛽'],
+  saude:['Saúde','#EF4444','💊'],moradia:['Moradia','#8B5CF6','🏠'],contas:['Contas','#A855F7','💡'],lazer:['Lazer','#EC4899','🎉'],educacao:['Educação','#14B8A6','📚'],
+  vestuario:['Vestuário','#F59E0B','👕'],servicos:['Serviços','#6366F1','🛠️'],pets:['Pets','#84CC16','🐾'],outros:['Outros','#94A3B8','📦']};
+var $ = function(id){ return document.getElementById(id); };
+var brl = function(v){ return Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); };
+var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+$('painel').href = '/painel?k=' + K; $('verTodos').href = '/painel?k=' + K;
+
+// ---------- Resultado ----------
+function mostrar(tipo, html){ var r = $('res'); r.className = 'res show ' + (tipo || ''); r.innerHTML = html; r.scrollIntoView({behavior:'smooth', block:'nearest'}); }
+function carregando(msg){ mostrar('', '<div class="carregando"><div class="spin"></div><span>' + esc(msg) + '</span></div>'); }
+function formatar(t){ return esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); }
+
+function enviar(corpo, msg){
+  fecharTudo();
+  carregando(msg || 'Processando…');
+  return fetch('/app/registrar?k=' + K, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(corpo)})
+    .then(function(r){ return r.json().catch(function(){ return {ok:false, resposta:'⚠️ Resposta inválida do servidor.'}; }); })
+    .then(function(j){ mostrar(j.ok === false ? 'erro' : (j.pendente ? '' : 'ok'), formatar(j.resposta || '')); carregarLista(); })
+    .catch(function(){ mostrar('erro', '⚠️ Sem conexão. Verifique a internet e tente de novo.'); });
+}
+
+// ---------- Lista e total ----------
+function carregarLista(){
+  fetch('/painel/dados?k=' + K, {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    var hoje = new Date().toLocaleDateString('en-CA', {timeZone:'America/Sao_Paulo'}), mes = hoje.slice(0,7);
+    var doMes = j.gastos.filter(function(g){ return g.data.slice(0,7) === mes; });
+    var total = doMes.reduce(function(s,g){ return s + Number(g.valor); }, 0);
+    $('total').textContent = brl(total);
+    $('sub').textContent = doMes.length + (doMes.length === 1 ? ' lançamento' : ' lançamentos') + ' este mês';
+    var ult = j.gastos.slice().sort(function(a,b){ return (b.criado_em||'').localeCompare(a.criado_em||''); }).slice(0, 8);
+    $('lista').innerHTML = ult.length ? ult.map(function(g){
+      var c = CAT[g.categoria] || CAT.outros, d = g.data.split('-');
+      return '<div class="item"><i style="background:' + c[1] + '1F">' + c[2] + '</i><div style="min-width:0"><div class="n">' + esc(g.estabelecimento || g.descricao || c[0]) +
+        '</div><div class="m">' + d[2] + '/' + d[1] + ' • ' + c[0] + (g.comprovante ? ' • <a href="/painel/comprovante?k=' + K + '&id=' + g.id + '" target="_blank" style="color:#4F46E5;text-decoration:none">ver nota</a>' : '') +
+        '</div></div><div class="v">' + brl(g.valor) + '</div></div>';
+    }).join('') : '<div class="vazio">Nenhum gasto ainda. Tire a foto do primeiro cupom!</div>';
+  }).catch(function(){ $('lista').innerHTML = '<div class="vazio">Não foi possível carregar.</div>'; });
+}
+
+// ---------- Folhas ----------
+function abrir(id){ $('fundo').style.display = 'block'; $(id).classList.add('abre'); }
+function fecharTudo(){ ['fTexto','fQr','fAudio'].forEach(function(id){ $(id).classList.remove('abre'); }); $('fundo').style.display = 'none'; pararCamera(); pararGravacao(true); }
+$('fundo').onclick = fecharTudo; $('fecharQr').onclick = fecharTudo; $('fecharAudio').onclick = fecharTudo;
+
+// ---------- Foto ----------
+function lerBase64(blob){ return new Promise(function(ok, err){ var f = new FileReader(); f.onload = function(){ ok(String(f.result).split(',')[1]); }; f.onerror = err; f.readAsDataURL(blob); }); }
+function comprimir(arquivo){
+  return new Promise(function(ok, err){
+    var img = new Image(), url = URL.createObjectURL(arquivo);
+    img.onload = function(){
+      var max = 1600, w = img.naturalWidth, h = img.naturalHeight, f = Math.min(1, max / Math.max(w, h));
+      var cv = document.createElement('canvas'); cv.width = Math.round(w * f); cv.height = Math.round(h * f);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      ok(cv.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); err(new Error('imagem')); };
+    img.src = url;
+  });
+}
+function enviarArquivo(arquivo){
+  if (!arquivo) return;
+  if (arquivo.type === 'application/pdf') {
+    lerBase64(arquivo).then(function(b){ enviar({tipo:'pdf', mime:'application/pdf', data:b}, 'Lendo o PDF…'); });
+  } else {
+    carregando('Preparando a foto…');
+    comprimir(arquivo).then(function(b){ enviar({tipo:'foto', mime:'image/jpeg', data:b}, 'Lendo o cupom…'); })
+      .catch(function(){ lerBase64(arquivo).then(function(b){ enviar({tipo:'foto', mime:arquivo.type || 'image/jpeg', data:b}, 'Lendo o cupom…'); }); });
+  }
+}
+$('bFoto').onclick = function(){ $('camera').click(); };
+$('camera').onchange = function(){ enviarArquivo(this.files[0]); this.value = ''; };
+$('arquivo').onchange = function(){ enviarArquivo(this.files[0]); this.value = ''; };
+
+// ---------- Texto ----------
+$('bTexto').onclick = function(){ abrir('fTexto'); setTimeout(function(){ $('txt').focus(); }, 300); };
+$('enviarTxt').onclick = function(){ var t = $('txt').value.trim(); if (!t) return; $('txt').value = ''; enviar({tipo:'texto', texto:t}, 'Processando…'); };
+Array.prototype.forEach.call(document.querySelectorAll('.chip'), function(b){ b.onclick = function(){ enviar({tipo:'texto', texto:b.dataset.t}, 'Consultando…'); }; });
+
+// ---------- QR Code ----------
+var fluxo = null, laco = null, detector = null;
+function carregarJsQR(){
+  if (window.jsQR) return Promise.resolve();
+  return new Promise(function(ok, err){ var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'; s.onload = ok; s.onerror = err; document.head.appendChild(s); });
+}
+function decodificarCanvas(cv){
+  var ctx = cv.getContext('2d'); var d = ctx.getImageData(0, 0, cv.width, cv.height);
+  var r = window.jsQR ? jsQR(d.data, d.width, d.height, {inversionAttempts:'attemptBoth'}) : null;
+  return r ? r.data : null;
+}
+function qrLido(texto){
+  pararCamera();
+  if (!/^https?:\/\//i.test(texto)) { fecharTudo(); mostrar('erro', 'Esse QR Code não é de nota fiscal.'); return; }
+  enviar({tipo:'texto', texto:texto}, 'Buscando a nota na SEFAZ…');
+}
+function pararCamera(){ if (laco) { cancelAnimationFrame(laco); laco = null; } if (fluxo) { fluxo.getTracks().forEach(function(t){ t.stop(); }); fluxo = null; } }
+$('bQr').onclick = function(){
+  abrir('fQr');
+  if ('BarcodeDetector' in window) { try { detector = new BarcodeDetector({formats:['qr_code']}); } catch (e) { detector = null; } }
+  Promise.all([detector ? null : carregarJsQR(), navigator.mediaDevices.getUserMedia({video:{facingMode:'environment', width:{ideal:1280}}, audio:false})])
+    .then(function(rs){
+      fluxo = rs[1]; var v = $('video'); v.srcObject = fluxo; v.play();
+      var cv = document.createElement('canvas'), ultimo = 0;
+      function passo(t){
+        laco = requestAnimationFrame(passo);
+        if (t - ultimo < 250 || v.readyState < 2) return; ultimo = t;
+        if (detector) { detector.detect(v).then(function(c){ if (c[0] && laco) qrLido(c[0].rawValue); }).catch(function(){}); return; }
+        var w = Math.min(v.videoWidth, 800), h = Math.round(v.videoHeight * w / v.videoWidth);
+        cv.width = w; cv.height = h; cv.getContext('2d').drawImage(v, 0, 0, w, h);
+        var r = decodificarCanvas(cv); if (r) qrLido(r);
+      }
+      laco = requestAnimationFrame(passo);
+    })
+    .catch(function(){ $('fQr').querySelector('p').textContent = 'Não consegui abrir a câmera aqui. Use "Ler de uma foto" ou permita a câmera nos ajustes.'; });
+};
+$('qrFoto').onchange = function(){
+  var arq = this.files[0]; this.value = ''; if (!arq) return;
+  carregarJsQR().then(function(){
+    var img = new Image(), url = URL.createObjectURL(arq);
+    img.onload = function(){
+      var f = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      var cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * f); cv.height = Math.round(img.naturalHeight * f);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      var r = decodificarCanvas(cv);
+      if (r) qrLido(r); else { fecharTudo(); mostrar('erro', 'Não achei um QR Code nessa foto. Tente mais de perto, ou envie como “Foto do cupom”.'); }
+    };
+    img.src = url;
+  });
+};
+
+// ---------- Áudio ----------
+var gravador = null, pedacos = [], inicioGrav = 0, relogio = null, descartar = false;
+function pararGravacao(desc){ descartar = !!desc; if (gravador && gravador.state === 'recording') gravador.stop(); clearInterval(relogio); $('gravar').classList.remove('on'); }
+function paraWav(blob){
+  return blob.arrayBuffer().then(function(buf){
+    var AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();
+    return new Promise(function(ok, err){ ctx.decodeAudioData(buf, ok, err); }).then(function(audio){
+      ctx.close();
+      var taxa = 16000, off = new OfflineAudioContext(1, Math.ceil(audio.duration * taxa), taxa);
+      var src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start();
+      return off.startRendering();
+    }).then(function(r){
+      var d = r.getChannelData(0), dv = new DataView(new ArrayBuffer(44 + d.length * 2)), p = 0;
+      function s(t){ for (var i = 0; i < t.length; i++) dv.setUint8(p++, t.charCodeAt(i)); }
+      function u32(x){ dv.setUint32(p, x, true); p += 4; } function u16(x){ dv.setUint16(p, x, true); p += 2; }
+      s('RIFF'); u32(36 + d.length * 2); s('WAVE'); s('fmt '); u32(16); u16(1); u16(1); u32(16000); u32(32000); u16(2); u16(16); s('data'); u32(d.length * 2);
+      for (var i = 0; i < d.length; i++) { var x = Math.max(-1, Math.min(1, d[i])); dv.setInt16(p, x < 0 ? x * 0x8000 : x * 0x7FFF, true); p += 2; }
+      return new Blob([dv], {type:'audio/wav'});
+    });
+  });
+}
+$('bAudio').onclick = function(){ $('tempo').textContent = '0:00'; $('dicaAudio').textContent = 'Toque para gravar • máximo 60 s'; abrir('fAudio'); };
+$('gravar').onclick = function(){
+  if (gravador && gravador.state === 'recording') { pararGravacao(false); return; }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+    pedacos = []; descartar = false;
+    gravador = new MediaRecorder(st);
+    gravador.ondataavailable = function(e){ if (e.data.size) pedacos.push(e.data); };
+    gravador.onstop = function(){
+      st.getTracks().forEach(function(t){ t.stop(); });
+      if (descartar || !pedacos.length) return;
+      var bruto = new Blob(pedacos, {type: gravador.mimeType || 'audio/mp4'});
+      carregando('Convertendo o áudio…'); fecharTudo();
+      paraWav(bruto).then(lerBase64).then(function(b){ enviar({tipo:'audio', mime:'audio/wav', data:b}, 'Ouvindo…'); })
+        .catch(function(){ mostrar('erro', '⚠️ Não consegui converter o áudio. Tente “Texto” e use o microfone do teclado.'); });
+    };
+    gravador.start(); inicioGrav = Date.now(); $('gravar').classList.add('on'); $('dicaAudio').textContent = 'Gravando… toque para enviar';
+    relogio = setInterval(function(){
+      var s = Math.floor((Date.now() - inicioGrav) / 1000); $('tempo').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      if (s >= 60) pararGravacao(false);
+    }, 250);
+  }).catch(function(){ $('dicaAudio').textContent = 'Permita o microfone nos ajustes, ou use “Texto” e o microfone do teclado.'; });
+};
+
+carregarLista();
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) carregarLista(); });
+</script>
+</body>
+</html>

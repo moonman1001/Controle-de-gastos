@@ -20,12 +20,21 @@ async function rest(env, caminho, opcoes = {}) {
   return t ? JSON.parse(t) : null;
 }
 
-const temporario = (e) => /^Gemini indisponível|Gemini .* (429|5\d\d)|timeout|aborted/i.test(String(e?.message || e));
+export const temporario = (e) => /^Gemini indisponível|Gemini .* (429|5\d\d)|timeout|aborted/i.test(String(e?.message || e));
 
 // Canais registram aqui como montar as partes e como responder
 const CANAIS = {};
 export function registrarCanal(nome, { montar, enviar }) {
   CANAIS[nome] = { montar, enviar };
+}
+
+// Guarda a mensagem para tentar de novo em ~2 min
+export async function enfileirar(env, item) {
+  await rest(env, 'pendentes', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ canal: item.canal, destino: String(item.destino), dono: item.dono, mensagem: item.mensagem, proxima_em: new Date(Date.now() + 2 * 60000).toISOString() }),
+  });
 }
 
 // item = { canal, destino, dono, mensagem }
@@ -40,11 +49,7 @@ export async function atender(env, item) {
     console.error(`Erro ao processar (${item.canal}): ${e?.message || e}`);
     if (temporario(e)) {
       try {
-        await rest(env, 'pendentes', {
-          method: 'POST',
-          headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify({ canal: item.canal, destino: String(item.destino), dono: item.dono, mensagem: item.mensagem, proxima_em: new Date(Date.now() + 2 * 60000).toISOString() }),
-        });
+        await enfileirar(env, item);
         await canal.enviar(env, item.destino, '⏳ Recebi! A IA está ocupada agora — vou registrar sozinho em alguns minutos e te aviso aqui. Não precisa reenviar.');
         return;
       } catch (e2) {

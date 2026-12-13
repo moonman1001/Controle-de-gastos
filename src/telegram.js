@@ -7,6 +7,7 @@ import { atender, registrarCanal } from './fila.js';
 import { paraBase64 } from './util.js';
 import { linkPainel } from './painel.js';
 import { linkNfce, montarNfce } from './nfce.js';
+import { linkApp } from './app.js';
 
 const api = (env, metodo) => `https://api.telegram.org/bot${(env.TELEGRAM_BOT_TOKEN || '').trim()}/${metodo}`;
 
@@ -120,6 +121,13 @@ async function montar(env, msg) {
   if (msg.text) {
     if (/^\/?painel\b/i.test(msg.text.trim())) {
       return { resposta: `📊 Seu painel (privado, não compartilhe):\n${await linkPainel(env)}` };
+    }
+    if (/^\/?app\b/i.test(msg.text.trim())) {
+      return {
+        resposta:
+          `📱 Seu app de gastos (privado, não compartilhe):\n${await linkApp(env)}\n\n` +
+          'No iPhone: abra no Safari → Compartilhar → Adicionar à Tela de Início.',
+      };
     }
     const nfce = linkNfce(msg.text);
     if (nfce) return montarNfce(nfce, msg.text);
