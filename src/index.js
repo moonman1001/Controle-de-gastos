@@ -20,18 +20,6 @@ export default {
     if (url.pathname === '/exclusao-de-dados') return exclusaoDeDados();
     if (url.pathname === '/painel' || url.pathname.startsWith('/painel/')) return rotaPainel(request, env, url);
     if (url.pathname === '/app' || url.pathname.startsWith('/app/')) return rotaApp(request, env, url);
-    // Temporário: testa a conexão com a SEFAZ-RS (só endereços fixos; p só aceita dígitos, | e hexadecimal)
-    if (url.pathname === '/diag/nfce') {
-      const p = (url.searchParams.get('p') || '').replace(/[^0-9A-Fa-f|]/g, '').slice(0, 120);
-      const pp = p || '43240410759400000139650010019031411019086749|2|1|1|0E609F05DCD87A994E53CBF';
-      try {
-        const { consultarNfce } = await import('./nfce.js');
-        const t = await consultarNfce(`https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx?p=${pp}`);
-        return new Response('OK, página lida: ' + t.slice(0, 200), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-      } catch (e) {
-        return new Response('Resultado: ' + e.message, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-      }
-    }
     if (url.pathname === '/status') {
       const k = url.searchParams.get('k') || '';
       if (!k || k !== (await chavePainel(env))) return new Response('Forbidden', { status: 403 });
@@ -82,27 +70,6 @@ export default {
     ctx.waitUntil(reprocessarPendentes(env).catch((e) => console.error('Erro na fila: ' + (e?.message || e))));
   },
 };
-
-// Diagnóstico da NFC-e: testa, de dentro do Cloudflare, os endereços da SEFAZ para um parâmetro p
-async function diagnosticoNfce(p) {
-  const alvos = [
-    `https://dfe-portal.svrs.rs.gov.br/Dfe/QrCodeNFce?p=${p}`,
-    `http://dfe-portal.svrs.rs.gov.br/Dfe/QrCodeNFce?p=${p}`,
-    `https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx?p=${p}`,
-    `http://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx?p=${p}`,
-  ];
-  const linhas = [];
-  for (const u of alvos) {
-    try {
-      const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'Mozilla/5.0' } });
-      const t = await r.text();
-      linhas.push(`${r.status} ${u.split('?')[0]} → ${r.headers.get('location') || ''} ${t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 120)}`);
-    } catch (e) {
-      linhas.push(`ERRO ${u.split('?')[0]} → ${e.message}`);
-    }
-  }
-  return new Response(linhas.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-}
 
 // Diagnóstico: testa cada integração e mostra só ✅/❌ (nunca os valores dos segredos)
 async function diagnostico(env) {
