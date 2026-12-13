@@ -122,4 +122,5 @@ Para testar, mande "oi" do seu celular para o número de teste. Acompanhe os log
 
 ### Siri — `POST /app/registrar?k=<chave>&formato=texto`
 Aceita: arquivo bruto (`image/*`, `application/pdf`), `multipart/form-data` (campo `arquivo`), texto puro
-(ditado ou link do QR Code) ou JSON `{tipo, data(base64), mime, texto}`. Com `formato=texto` a resposta é texto simples.
+(ditado ou link do QR Code) ou JSON `{tipo, data(base64), mime, texto}`. Com `formato=texto` a resposta é texto simples;
+com `formato=voz`, sem emojis e com valores por extenso ("76,94 reais") — ideal para a Siri ler em voz alta.

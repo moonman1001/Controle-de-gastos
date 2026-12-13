@@ -117,10 +117,19 @@ export async function rotaApp(request, env, url) {
   }
 
   if (url.pathname === '/app/registrar' && request.method === 'POST') {
-    const soTexto = url.searchParams.get('formato') === 'texto';
+    const formato = url.searchParams.get('formato'); // texto | voz (Siri) | JSON (padrão)
+    const paraVoz = (t) =>
+      String(t)
+        .replace(/\*/g, '')
+        .replace(/R\$\s?([\d.]+,\d{2})/g, '$1 reais')
+        .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, '')
+        .replace(/\n+/g, '. ')
+        .replace(/\s{2,}/g, ' ')
+        .replace(/(\.\s*){2,}/g, '. ')
+        .trim();
     const responder = (resposta, extra = {}, status = 200) =>
-      soTexto
-        ? new Response(String(resposta).replace(/\*/g, ''), { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+      formato === 'texto' || formato === 'voz'
+        ? new Response(formato === 'voz' ? paraVoz(resposta) : String(resposta).replace(/\*/g, ''), { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
         : json({ resposta, ...extra }, status);
 
     let m;
