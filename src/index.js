@@ -23,7 +23,14 @@ export default {
     // Temporário: testa a conexão com a SEFAZ-RS (só endereços fixos; p só aceita dígitos, | e hexadecimal)
     if (url.pathname === '/diag/nfce') {
       const p = (url.searchParams.get('p') || '').replace(/[^0-9A-Fa-f|]/g, '').slice(0, 120);
-      return diagnosticoNfce(p || '43240410759400000139650010019031411019086749|2|1|1|0E609F05DCD87A994E53CBF');
+      const pp = p || '43240410759400000139650010019031411019086749|2|1|1|0E609F05DCD87A994E53CBF';
+      try {
+        const { consultarNfce } = await import('./nfce.js');
+        const t = await consultarNfce(`https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx?p=${pp}`);
+        return new Response('OK, página lida: ' + t.slice(0, 200), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      } catch (e) {
+        return new Response('Resultado: ' + e.message, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      }
     }
     if (url.pathname === '/status') {
       const k = url.searchParams.get('k') || '';

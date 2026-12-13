@@ -67,9 +67,29 @@ async function baixar(url) {
   return { html: await r.text(), final: r.url || url };
 }
 
+// Endereços a tentar, em ordem. O www.sefaz.rs.gov.br recusa conexões vindas do Cloudflare (525/520);
+// o portal SVRS (dfe-portal.svrs.rs.gov.br) mostra a mesma nota com o mesmo parâmetro p e funciona.
+function enderecos(url) {
+  const u = new URL(url);
+  const p = u.searchParams.get('p') || (decodeURIComponent(u.search).match(/p=([^&]+)/) || [])[1];
+  const svrs = p ? `https://dfe-portal.svrs.rs.gov.br/Dfe/QrCodeNFce?p=${p}` : null;
+  const lista = /(^|\.)sefaz\.rs\.gov\.br$/i.test(u.hostname) ? [svrs, url] : [url, svrs];
+  return [...new Set(lista.filter(Boolean))];
+}
+
 // Baixa a página da nota e devolve o texto (segue um iframe do mesmo governo, se houver)
 export async function consultarNfce(url) {
-  let { html, final } = await baixar(url);
+  let html, final, ultimoErro;
+  for (const tentativa of enderecos(url)) {
+    try {
+      ({ html, final } = await baixar(tentativa));
+      break;
+    } catch (e) {
+      ultimoErro = e;
+      console.error(`NFC-e: ${new URL(tentativa).hostname} falhou (${e?.message || e})`);
+    }
+  }
+  if (!html) throw ultimoErro || new Error('SEFAZ indisponível');
   let texto = htmlParaTexto(html);
   const iframe = html.match(/<iframe[^>]+src=["']([^"']+)["']/i);
   if (iframe && !/R\$|Valor\s+(a\s+)?pag/i.test(texto)) {
