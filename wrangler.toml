@@ -20,8 +20,8 @@ globs = ["**/*.html"]
 fallthrough = true
 
 [triggers]
-# */3: fila • 0 0: informativo diário (21h Brasília) • 0 23 SUN: semanal (domingo 20h Brasília)
-crons = ["*/3 * * * *", "0 0 * * *", "0 23 * * SUN"]
+# Um só agendamento (plano grátis: 5 por conta). A cada 3 min: fila; 21h e domingo 20h (Brasília): informativos
+crons = ["*/3 * * * *"]
 
 [observability]
 enabled = true

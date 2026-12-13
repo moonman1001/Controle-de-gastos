@@ -67,9 +67,14 @@ export default {
 
   // Cron Trigger (wrangler.toml): tenta de novo as mensagens que ficaram na fila
   async scheduled(event, env, ctx) {
+    // Um único agendamento (a cada 3 min) — o plano grátis permite só 5 por conta.
+    // Pela hora da execução decide também os informativos: 00:00 UTC = 21h em Brasília (diário);
+    // domingo 23:00 UTC = 20h em Brasília (semanal).
     const log = (o) => (e) => console.error(`Erro (${o}): ` + (e?.message || e));
-    if (event.cron === '0 0 * * *') return ctx.waitUntil(enviarInformativos(env, 'dia').catch(log('informativo diário'))); // 21h BRT
-    if (event.cron === '0 23 * * SUN') return ctx.waitUntil(enviarInformativos(env, 'semana').catch(log('informativo semanal'))); // dom 20h BRT
+    const t = new Date(event.scheduledTime || Date.now());
+    const inicioDaHora = t.getUTCMinutes() < 3;
+    if (inicioDaHora && t.getUTCHours() === 0) ctx.waitUntil(enviarInformativos(env, 'dia').catch(log('informativo diário')));
+    if (inicioDaHora && t.getUTCHours() === 23 && t.getUTCDay() === 0) ctx.waitUntil(enviarInformativos(env, 'semana').catch(log('informativo semanal')));
     ctx.waitUntil(reprocessarPendentes(env).catch(log('fila')));
   },
 };
