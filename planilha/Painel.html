@@ -226,6 +226,7 @@ const CAT = {
 const PAG = {pix:'Pix',credito:'Crédito',debito:'Débito',dinheiro:'Dinheiro',boleto:'Boleto',outro:'Outro'};
 const ORI = {foto:'📷 Foto',audio:'🎤 Áudio',texto:'💬 Texto',pdf:'📄 PDF',nfce:'🧾 NFC-e'};
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const canalDe = t => String(t)==='app' ? 'App' : String(t).startsWith('tg:') ? 'Telegram' : 'WhatsApp';
 const brl = v => Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
@@ -312,7 +313,7 @@ function tabela(doMes){
       '<td><div class="est"'+(g.comprovante?' data-nota="'+g.id+'"':'')+'><i class="cdot" style="background:'+c[1]+'"></i>'+esc(g.estabelecimento||g.descricao||'—')+(g.comprovante?'<span class="clip" title="Ver nota">📎</span>':'')+'</div>'+(g.estabelecimento&&g.descricao?'<div class="desc">'+esc(g.descricao)+'</div>':'')+'</td>'+
       '<td class="hide-xs"><span class="tag" style="background:'+c[1]+'1A;color:'+c[1]+'"><i style="background:'+c[1]+'"></i>'+c[0]+'</span></td>'+
       '<td class="meta hide-sm">'+(PAG[g.forma_pagamento]||'—')+'</td>'+
-      '<td class="meta hide-sm">'+(ORI[g.origem]||'—')+' <span style="color:#CBD5E1">•</span> '+(String(g.telefone).startsWith('tg:')?'Telegram':'WhatsApp')+'</td>'+
+      '<td class="meta hide-sm">'+(ORI[g.origem]||'—')+' <span style="color:#CBD5E1">•</span> '+canalDe(g.telefone)+'</td>'+
       '<td class="num">'+brl(g.valor)+'</td>'+
       '<td class="hide-xs">'+(g.comprovante?'<button class="nota" data-id="'+g.id+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>Ver nota</button>':'<span style="color:#CBD5E1">—</span>')+'</td>'+
       '<td><button class="del" data-id="'+g.id+'" title="Apagar (ID '+g.id+')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></td></tr>'; }).join('')
@@ -339,7 +340,7 @@ function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show
 
 function csv(){
   const linhas = [['ID','Data','Estabelecimento','Descrição','Categoria','Valor','Pagamento','Origem','Canal']].concat(
-    dados.map(g=>[g.id,g.data,g.estabelecimento||'',g.descricao||'',(CAT[g.categoria]||CAT.outros)[0],String(g.valor).replace('.',','),PAG[g.forma_pagamento]||'',g.origem||'',String(g.telefone).startsWith('tg:')?'Telegram':'WhatsApp']));
+    dados.map(g=>[g.id,g.data,g.estabelecimento||'',g.descricao||'',(CAT[g.categoria]||CAT.outros)[0],String(g.valor).replace('.',','),PAG[g.forma_pagamento]||'',g.origem||'',canalDe(g.telefone)]));
   const txt = '\ufeff'+linhas.map(l=>l.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   const a = document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'})); a.download='gastos.csv'; a.click();
 }
