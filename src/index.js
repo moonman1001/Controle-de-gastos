@@ -20,10 +20,14 @@ export default {
     if (url.pathname === '/exclusao-de-dados') return exclusaoDeDados();
     if (url.pathname === '/painel' || url.pathname.startsWith('/painel/')) return rotaPainel(request, env, url);
     if (url.pathname === '/app' || url.pathname.startsWith('/app/')) return rotaApp(request, env, url);
+    // Temporário: testa a conexão com a SEFAZ-RS (só endereços fixos; p só aceita dígitos, | e hexadecimal)
+    if (url.pathname === '/diag/nfce') {
+      const p = (url.searchParams.get('p') || '').replace(/[^0-9A-Fa-f|]/g, '').slice(0, 120);
+      return diagnosticoNfce(p || '43240410759400000139650010019031411019086749|2|1|1|0E609F05DCD87A994E53CBF');
+    }
     if (url.pathname === '/status') {
       const k = url.searchParams.get('k') || '';
       if (!k || k !== (await chavePainel(env))) return new Response('Forbidden', { status: 403 });
-      if (url.searchParams.get('nfce')) return diagnosticoNfce(url.searchParams.get('nfce'));
       return diagnostico(env);
     }
     if (url.pathname === '/telegram/setup') return configurarTelegram(env, url);
