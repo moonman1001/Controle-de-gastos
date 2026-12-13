@@ -34,7 +34,7 @@ export async function atender(env, item) {
   try {
     const montado = await canal.montar(env, item.mensagem);
     if (montado.resposta) return canal.enviar(env, item.destino, montado.resposta);
-    const resposta = await processar(env, item.dono, montado.partes, montado.origem);
+    const resposta = await processar(env, item.dono, montado.partes, montado.origem, montado.extra);
     await canal.enviar(env, item.destino, resposta);
   } catch (e) {
     console.error(`Erro ao processar (${item.canal}): ${e?.message || e}`);
@@ -65,7 +65,7 @@ export async function reprocessarPendentes(env) {
     const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(p.criado_em));
     try {
       const montado = await canal.montar(env, p.mensagem);
-      const resposta = montado.resposta || (await processar(env, p.dono, montado.partes, montado.origem));
+      const resposta = montado.resposta || (await processar(env, p.dono, montado.partes, montado.origem, montado.extra));
       await rest(env, `pendentes?id=eq.${p.id}`, { method: 'DELETE' });
       await canal.enviar(env, p.destino, `🔁 Sobre a mensagem das ${hora}:\n${resposta}`);
       console.log(`Pendente ${p.id} processado na tentativa ${p.tentativas + 1}`);

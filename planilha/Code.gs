@@ -45,7 +45,7 @@ const CATEGORIAS = {
 };
 
 const PAGAMENTOS = { pix: 'Pix', credito: 'Crédito', debito: 'Débito', dinheiro: 'Dinheiro', boleto: 'Boleto', outro: 'Outro' };
-const ORIGENS = { foto: '📷 Foto', audio: '🎤 Áudio', texto: '💬 Texto', pdf: '📄 PDF' };
+const ORIGENS = { foto: '📷 Foto', audio: '🎤 Áudio', texto: '💬 Texto', pdf: '📄 PDF', nfce: '🧾 NFC-e' };
 
 const CABECALHO = ['ID', 'Data', 'Estabelecimento', 'Descrição', 'Categoria', 'Valor', 'Pagamento', 'Registro', 'Canal', 'Criado em'];
 const LARGURAS  = [60, 100, 220, 260, 130, 120, 110, 110, 100, 140];
@@ -155,6 +155,7 @@ function painelComprovante(id) {
   const r = UrlFetchApp.fetch(url + '/rest/v1/gastos?select=comprovante&id=eq.' + id, { headers: headers, muteHttpExceptions: true });
   const linha = JSON.parse(r.getContentText())[0];
   if (!linha || !linha.comprovante) throw new Error('Este gasto não tem foto ou PDF guardado.');
+  if (linha.comprovante.indexOf('url:') === 0) return linha.comprovante.slice(4); // NFC-e: página da SEFAZ
   headers['Content-Type'] = 'application/json';
   const s = UrlFetchApp.fetch(url + '/storage/v1/object/sign/comprovantes/' + linha.comprovante,
     { method: 'post', headers: headers, payload: JSON.stringify({ expiresIn: 300 }), muteHttpExceptions: true });

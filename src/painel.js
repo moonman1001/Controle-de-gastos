@@ -290,7 +290,7 @@ const CAT = {
   vestuario:['Vestuário','#F59E0B'], servicos:['Serviços','#6366F1'], pets:['Pets','#84CC16'], outros:['Outros','#94A3B8']
 };
 const PAG = {pix:'Pix',credito:'Crédito',debito:'Débito',dinheiro:'Dinheiro',boleto:'Boleto',outro:'Outro'};
-const ORI = {foto:'📷 Foto',audio:'🎤 Áudio',texto:'💬 Texto',pdf:'📄 PDF'};
+const ORI = {foto:'📷 Foto',audio:'🎤 Áudio',texto:'💬 Texto',pdf:'📄 PDF',nfce:'🧾 NFC-e'};
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const brl = v => Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -6,6 +6,7 @@ import { marcarMensagem } from './db.js';
 import { atender, registrarCanal } from './fila.js';
 import { paraBase64 } from './util.js';
 import { linkPainel } from './painel.js';
+import { linkNfce, montarNfce } from './nfce.js';
 
 const api = (env, metodo) => `https://api.telegram.org/bot${(env.TELEGRAM_BOT_TOKEN || '').trim()}/${metodo}`;
 
@@ -120,6 +121,8 @@ async function montar(env, msg) {
     if (/^\/?painel\b/i.test(msg.text.trim())) {
       return { resposta: `📊 Seu painel (privado, não compartilhe):\n${await linkPainel(env)}` };
     }
+    const nfce = linkNfce(msg.text);
+    if (nfce) return montarNfce(nfce, msg.text);
     return { origem: 'texto', partes: [{ text: msg.text === '/start' ? 'oi' : msg.text }] };
   }
   return { resposta: 'Por enquanto entendo texto, áudio, foto e PDF de recibo. 🙂' };

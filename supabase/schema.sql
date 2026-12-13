@@ -11,7 +11,7 @@ create table if not exists gastos (
   valor            numeric(12,2) not null check (valor > 0),
   forma_pagamento  text,                              -- pix, credito, debito, dinheiro...
   itens            jsonb,                             -- itens lidos do cupom (opcional)
-  origem           text        not null default 'texto', -- foto | audio | texto | pdf
+  origem           text        not null default 'texto', -- foto | audio | texto | pdf | nfce
   criado_em        timestamptz not null default now()
 );
 

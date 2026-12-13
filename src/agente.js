@@ -125,6 +125,7 @@ Regras:
 - Se o resultado trouxer aviso_possivel_repetido, aviso_valor_alto ou nao_registrado, siga a orientação dele na resposta.
 - Após registrar, confirme em poucas linhas: ✅ valor, estabelecimento, categoria, data e o ID, com a dica "para desfazer, mande: apagar <ID>".
 - Seja breve. Use *negrito* com um asterisco de cada lado, sem tabelas Markdown.
+- Além de foto, PDF, áudio e texto, o usuário pode mandar o LINK do QR Code da NFC-e (escaneado com a câmera): os dados vêm direto da SEFAZ e são os mais precisos.
 - Se a mensagem não tiver relação com gastos, explique em uma frase o que você sabe fazer.`;
 }
 
@@ -144,7 +145,7 @@ async function executar(env, telefone, origem, nome, args, anexo) {
         if (existente) {
           return {
             nao_registrado: true,
-            motivo: 'Este mesmo recibo/arquivo já foi registrado.',
+            motivo: anexo.link ? 'Esta mesma NFC-e (mesma chave de acesso) já foi registrada.' : 'Este mesmo recibo/arquivo já foi registrado.',
             gasto_existente: existente,
             orientacao: 'Avise que NÃO registrou por ser repetido, cite o ID existente. Se for outra compra, o usuário pode reenviar com a legenda "registrar mesmo assim".',
           };
@@ -153,7 +154,9 @@ async function executar(env, telefone, origem, nome, args, anexo) {
       // 2) Mesmo valor na mesma data: registra, mas avisa
       const parecidos = args.forcar ? [] : await gastosParecidos(env, conta, valor, data);
       // Guarda a foto/PDF uma vez por mensagem (um recibo pode gerar mais de um gasto)
-      if (anexo && anexo.caminho === undefined) {
+      if (anexo && anexo.caminho === undefined && anexo.link) {
+        anexo.caminho = `url:${anexo.link}`; // "Ver nota" abre a página oficial da SEFAZ
+      } else if (anexo && anexo.caminho === undefined) {
         try {
           anexo.caminho = await salvarComprovante(env, anexo);
         } catch (e) {
@@ -266,11 +269,14 @@ async function executar(env, telefone, origem, nome, args, anexo) {
   }
 }
 
-export async function processar(env, telefone, partes, origem) {
+export async function processar(env, telefone, partes, origem, extra = {}) {
   const contents = [{ role: 'user', parts: partes }];
   const inicio = Date.now();
   // Foto ou PDF de recibo: guardado junto com o gasto, se ele for registrado
-  const anexo = origem === 'foto' || origem === 'pdf' ? { ...(partes.find((p) => p.inlineData)?.inlineData || {}) } : null;
+  // NFC-e por link: a chave de acesso identifica a nota e o link da SEFAZ fica como comprovante
+  let anexo = null;
+  if (origem === 'foto' || origem === 'pdf') anexo = { ...(partes.find((p) => p.inlineData)?.inlineData || {}) };
+  else if (extra?.nfce?.chave) anexo = { hash: `nfce:${extra.nfce.chave}`, link: extra.nfce.url };
 
   for (let volta = 0; volta < 6; volta++) {
     const resposta = await gerar(env, {
@@ -295,7 +301,7 @@ export async function processar(env, telefone, partes, origem) {
       const { name, args, id } = p.functionCall;
       let resultado;
       try {
-        resultado = await executar(env, telefone, origem, name, args || {}, anexo && anexo.data ? anexo : null);
+        resultado = await executar(env, telefone, origem, name, args || {}, anexo && (anexo.data || anexo.link) ? anexo : null);
       } catch (e) {
         console.error(`Erro na ferramenta ${name}:`, e);
         resultado = { erro: 'Falha ao acessar o banco de dados.' };

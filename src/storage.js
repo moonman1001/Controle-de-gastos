@@ -36,6 +36,7 @@ export async function salvarComprovante(env, { mimeType, data }) {
 
 // Link temporário para ver o arquivo
 export async function linkComprovante(env, caminho, segundos = 600) {
+  if (caminho.startsWith('url:')) return caminho.slice(4); // NFC-e: página oficial da SEFAZ
   const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/sign/${BUCKET}/${caminho}`, {
     method: 'POST',
     headers: cabecalhos(env, { 'Content-Type': 'application/json' }),

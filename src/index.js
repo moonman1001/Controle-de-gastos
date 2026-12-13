@@ -9,6 +9,7 @@ import { normalizarTelefone } from './util.js';
 import { exclusaoDeDados, politicaDePrivacidade } from './paginas.js';
 import { configurarTelegram, webhookTelegram } from './telegram.js';
 import { chavePainel, rotaPainel } from './painel.js';
+import { linkNfce, montarNfce } from './nfce.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -167,8 +168,11 @@ function autorizado(env, telefone) {
 // Monta as partes para a IA a partir da mensagem do WhatsApp (também usado ao reprocessar a fila)
 async function montarWhatsApp(env, msg) {
   switch (msg.type) {
-    case 'text':
+    case 'text': {
+      const nfce = linkNfce(msg.text.body);
+      if (nfce) return montarNfce(nfce, msg.text.body);
       return { origem: 'texto', partes: [{ text: msg.text.body }] };
+    }
     case 'image': {
       const midia = await baixarMidia(env, msg.image.id);
       return {
