@@ -124,3 +124,11 @@ Para testar, mande "oi" do seu celular para o número de teste. Acompanhe os log
 Aceita: arquivo bruto (`image/*`, `application/pdf`), `multipart/form-data` (campo `arquivo`), texto puro
 (ditado ou link do QR Code) ou JSON `{tipo, data(base64), mime, texto}`. Com `formato=texto` a resposta é texto simples;
 com `formato=voz`, sem emojis e com valores por extenso ("76,94 reais") — ideal para a Siri ler em voz alta.
+
+## Testadores (convites) e informativos
+
+- Telegram (só você): `/convidar Nome` cria um link exclusivo · `/convidados` lista · `/revogar Nome` · `/reativar Nome` · `/link Nome`.
+- Cada testador tem conta própria (`conv:<id>`), pasta própria de comprovantes (`testadores/<id>/`) e limite de 30 registros com IA por dia.
+  Os seus comprovantes ficam em `pessoal/`. A planilha mostra só os seus gastos.
+- Informativo: `/hoje` e `/semana` no Telegram; envio automático às 21h (diário) e domingo às 20h (semanal), horário de Brasília.
+  No app: bloco "Informativo" (Hoje / Últimos 7 dias). Para Siri/Automação: `GET /app/informativo?k=<chave>&periodo=dia|semana&formato=voz|texto`.

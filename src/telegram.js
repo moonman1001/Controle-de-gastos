@@ -8,6 +8,9 @@ import { paraBase64 } from './util.js';
 import { linkPainel } from './painel.js';
 import { linkNfce, montarNfce } from './nfce.js';
 import { linkApp } from './app.js';
+import { criarConvite, linkConvite, listarConvites, revogarConvite } from './acesso.js';
+import { gerarInformativo } from './informativo.js';
+import { identidadesDaConta } from './util.js';
 
 const api = (env, metodo) => `https://api.telegram.org/bot${(env.TELEGRAM_BOT_TOKEN || '').trim()}/${metodo}`;
 
@@ -122,6 +125,21 @@ async function montar(env, msg) {
     if (/^\/?painel\b/i.test(msg.text.trim())) {
       return { resposta: `📊 Seu painel (privado, não compartilhe):\n${await linkPainel(env)}` };
     }
+    // Administração dos testadores (só você usa este bot)
+    const cmd = msg.text.trim().match(/^\/(convidar|convidados|revogar|reativar|link)(?:@\w+)?\s*(.*)$/i);
+    if (cmd) {
+      const [, acao, arg] = cmd;
+      const a = acao.toLowerCase();
+      if (a === 'convidar') return { resposta: await criarConvite(env, arg) };
+      if (a === 'convidados') return { resposta: await listarConvites(env) };
+      if (a === 'revogar') return { resposta: await revogarConvite(env, arg, false) };
+      if (a === 'reativar') return { resposta: await revogarConvite(env, arg, true) };
+      if (a === 'link') return { resposta: await linkConvite(env, arg) };
+    }
+    if (/^\/(hoje|semana)\b/i.test(msg.text.trim())) {
+      const periodo = /semana/i.test(msg.text) ? 'semana' : 'dia';
+      return { resposta: (await gerarInformativo(env, identidadesDaConta(env), periodo)).texto };
+    }
     if (/^\/?app\b/i.test(msg.text.trim())) {
       return {
         resposta:
@@ -154,4 +172,12 @@ async function tratarMensagem(env, update) {
 
   // Mesmo identificador de usuário para os gastos, independente do canal
   await atender(env, { canal: 'telegram', destino: chatId, dono: `tg:${usuario}`, mensagem: msg });
+}
+
+// Informativo automático para você (Cron): diário às 21h e semanal no domingo às 20h (horário de Brasília)
+export async function enviarInformativos(env, periodo) {
+  if (!env.TELEGRAM_BOT_TOKEN) return;
+  const inf = await gerarInformativo(env, identidadesDaConta(env), periodo);
+  const destinos = (env.TELEGRAM_AUTORIZADOS || '').split(',').map((x) => x.trim()).filter(Boolean);
+  for (const chat of destinos) await enviar(env, chat, inf.texto);
 }

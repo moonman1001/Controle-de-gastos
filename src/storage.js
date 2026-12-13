@@ -19,12 +19,12 @@ function base64ParaBytes(b64) {
 }
 
 // Guarda o arquivo e devolve o caminho dentro do bucket (ex.: "2026-12/3f2c….jpg")
-export async function salvarComprovante(env, { mimeType, data }) {
+export async function salvarComprovante(env, { mimeType, data }, pasta = 'pessoal') {
   const mime = (mimeType || '').split(';')[0].trim();
   const ext = EXTENSOES[mime];
   if (!ext) return null;
   const mes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()).slice(0, 7);
-  const caminho = `${mes}/${crypto.randomUUID()}.${ext}`;
+  const caminho = `${pasta}/${mes}/${crypto.randomUUID()}.${ext}`; // uma pasta por pessoa
   const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${caminho}`, {
     method: 'POST',
     headers: cabecalhos(env, { 'Content-Type': mime, 'x-upsert': 'false' }),

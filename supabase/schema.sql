@@ -73,3 +73,18 @@ create table if not exists public.pendentes (
 alter table public.pendentes enable row level security;
 grant select, insert, update, delete on public.pendentes to service_role;
 grant usage, select on all sequences in schema public to service_role;
+
+-- ── Testadores convidados (cada um com conta "conv:<id>" e pasta própria) ──
+create table if not exists public.convidados (
+  id          bigint generated always as identity primary key,
+  nome        text        not null,
+  chave       text        not null unique,
+  ativo       boolean     not null default true,
+  limite_dia  int         not null default 30,     -- registros com IA por dia
+  uso_dia     date,
+  uso_qtd     int         not null default 0,
+  criado_em   timestamptz not null default now()
+);
+alter table public.convidados enable row level security;
+grant select, insert, update, delete on public.convidados to service_role;
+grant usage, select on all sequences in schema public to service_role;

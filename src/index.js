@@ -7,7 +7,7 @@ import { testarAgente } from './agente.js';
 import { atender, registrarCanal, reprocessarPendentes } from './fila.js';
 import { normalizarTelefone } from './util.js';
 import { exclusaoDeDados, politicaDePrivacidade } from './paginas.js';
-import { configurarTelegram, webhookTelegram } from './telegram.js';
+import { configurarTelegram, enviarInformativos, webhookTelegram } from './telegram.js';
 import { chavePainel, rotaPainel } from './painel.js';
 import { linkNfce, montarNfce } from './nfce.js';
 import { rotaApp } from './app.js';
@@ -67,7 +67,10 @@ export default {
 
   // Cron Trigger (wrangler.toml): tenta de novo as mensagens que ficaram na fila
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(reprocessarPendentes(env).catch((e) => console.error('Erro na fila: ' + (e?.message || e))));
+    const log = (o) => (e) => console.error(`Erro (${o}): ` + (e?.message || e));
+    if (event.cron === '0 0 * * *') return ctx.waitUntil(enviarInformativos(env, 'dia').catch(log('informativo diário'))); // 21h BRT
+    if (event.cron === '0 23 * * SUN') return ctx.waitUntil(enviarInformativos(env, 'semana').catch(log('informativo semanal'))); // dom 20h BRT
+    ctx.waitUntil(reprocessarPendentes(env).catch(log('fila')));
   },
 };
 

@@ -4,6 +4,7 @@
 import { gerar } from './gemini.js';
 import { apagarGasto, atualizarGasto, buscarGastos, gastoPorHash, gastoPorId, gastosParecidos, inserirGasto, ultimoGasto } from './db.js';
 import { linkComprovante, salvarComprovante } from './storage.js';
+import { pastaDe } from './acesso.js';
 import { contaDe, diaDaSemana, hojeISO, moeda } from './util.js';
 
 const CATEGORIAS = [
@@ -158,7 +159,7 @@ async function executar(env, telefone, origem, nome, args, anexo) {
         anexo.caminho = `url:${anexo.link}`; // "Ver nota" abre a página oficial da SEFAZ
       } else if (anexo && anexo.caminho === undefined) {
         try {
-          anexo.caminho = await salvarComprovante(env, anexo);
+          anexo.caminho = await salvarComprovante(env, anexo, pastaDe(telefone));
         } catch (e) {
           console.error('Falha ao guardar comprovante: ' + e.message);
           anexo.caminho = null;

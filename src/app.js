@@ -12,10 +12,24 @@ import { enfileirar, registrarCanal, temporario } from './fila.js';
 import { ICONE_180, ICONE_192, ICONE_512 } from './icones.js';
 import { linkNfce, montarNfce } from './nfce.js';
 import { URL_PADRAO, chavePainel } from './painel.js';
+import { consumirCota, resolverAcesso } from './acesso.js';
+import { gerarInformativo } from './informativo.js';
 import { paraBase64 } from './util.js';
 
-const DONO = 'app';
 const MAX_BYTES = 15 * 1024 * 1024;
+
+// Texto para a Siri ler: sem emojis/asteriscos e com valores "em reais"
+export const paraVoz = (t) =>
+  String(t)
+    .replace(/\*/g, '')
+    .replace(/R\$\s?([\d.]+,\d{2})/g, '$1 reais')
+    .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, '')
+    .replace(/•/g, ',')
+    .replace(/\n+/g, '. ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([.,])/g, '$1')
+    .replace(/([.:,]\s*){2,}/g, '. ')
+    .trim();
 
 function png(b64) {
   const bin = atob(b64);
@@ -93,8 +107,8 @@ export async function rotaApp(request, env, url) {
   if (url.pathname === '/app/icone-512.png') return png(ICONE_512);
 
   const k = url.searchParams.get('k') || '';
-  const chave = await chavePainel(env);
-  if (!chave || k !== chave) return new Response('Acesso negado. Peça o link ao bot com /app.', { status: 403 });
+  const acesso = await resolverAcesso(env, k);
+  if (!acesso) return new Response('Acesso negado. Peça o link ao responsável.', { status: 403 });
 
   if (url.pathname === '/app/manifest.webmanifest') {
     return new Response(
@@ -116,17 +130,18 @@ export async function rotaApp(request, env, url) {
     );
   }
 
+  // Informativo: /app/informativo?k=&periodo=dia|semana[&formato=texto|voz]
+  if (url.pathname === '/app/informativo') {
+    const inf = await gerarInformativo(env, acesso.conta, url.searchParams.get('periodo') === 'semana' ? 'semana' : 'dia');
+    const formato = url.searchParams.get('formato');
+    if (formato === 'voz' || formato === 'texto') {
+      return new Response(formato === 'voz' ? paraVoz(inf.texto) : inf.texto.replace(/\*/g, ''), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+    return json(inf);
+  }
+
   if (url.pathname === '/app/registrar' && request.method === 'POST') {
     const formato = url.searchParams.get('formato'); // texto | voz (Siri) | JSON (padrão)
-    const paraVoz = (t) =>
-      String(t)
-        .replace(/\*/g, '')
-        .replace(/R\$\s?([\d.]+,\d{2})/g, '$1 reais')
-        .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, '')
-        .replace(/\n+/g, '. ')
-        .replace(/\s{2,}/g, ' ')
-        .replace(/(\.\s*){2,}/g, '. ')
-        .trim();
     const responder = (resposta, extra = {}, status = 200) =>
       formato === 'texto' || formato === 'voz'
         ? new Response(formato === 'voz' ? paraVoz(resposta) : String(resposta).replace(/\*/g, ''), { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
@@ -143,13 +158,16 @@ export async function rotaApp(request, env, url) {
     try {
       const montado = await montarApp(env, m);
       if (montado.resposta) return responder(montado.resposta, { ok: true });
-      const resposta = await processar(env, DONO, montado.partes, montado.origem, montado.extra);
+      if (!(await consumirCota(env, acesso))) {
+        return responder(`⚠️ Limite de ${acesso.limite} registros por dia atingido no modo de teste. Volte amanhã!`, { ok: false, limite: true }, 429);
+      }
+      const resposta = await processar(env, acesso.dono, montado.partes, montado.origem, montado.extra);
       return responder(resposta, { ok: true });
     } catch (e) {
       console.error('Erro no app: ' + (e?.message || e));
       if (temporario(e)) {
         try {
-          await enfileirar(env, { canal: 'app', destino: 'app', dono: DONO, mensagem: m });
+          await enfileirar(env, { canal: 'app', destino: 'app', dono: acesso.dono, mensagem: m });
           return responder('⏳ Recebi! A IA está ocupada agora — vou registrar sozinho em alguns minutos. O gasto vai aparecer na lista.', { ok: true, pendente: true });
         } catch (e2) {
           console.error('Falha ao enfileirar (app): ' + (e2?.message || e2));
@@ -160,7 +178,7 @@ export async function rotaApp(request, env, url) {
   }
 
   if (url.pathname === '/app' || url.pathname === '/app/') {
-    return new Response(PAGINA.replaceAll('__K__', k), {
+    return new Response(PAGINA.replaceAll('__K__', k).replaceAll('__NOME__', acesso.tipo === 'dono' ? '' : acesso.nome.replace(/[<>&"']/g, '')), {
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' },
     });
   }

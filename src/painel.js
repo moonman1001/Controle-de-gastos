@@ -4,7 +4,7 @@
 
 import { apagarGasto, buscarGastos, gastoPorId } from './db.js';
 import { linkComprovante } from './storage.js';
-import { identidadesDaConta } from './util.js';
+import { resolverAcesso } from './acesso.js';
 
 export const URL_PADRAO = 'https://controle-gastos.gatousa.workers.dev';
 
@@ -20,22 +20,14 @@ export async function linkPainel(env, origem) {
   return `${origem || URL_PADRAO}/painel?k=${await chavePainel(env)}`;
 }
 
-function iguais(a, b) {
-  if (!a || !b || a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
-
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
 export async function rotaPainel(request, env, url) {
-  const chave = await chavePainel(env);
-  if (!iguais(url.searchParams.get('k') || '', chave || '')) {
-    return new Response('Acesso negado. Peça o link do painel ao bot com /painel.', { status: 403 });
-  }
-  const conta = identidadesDaConta(env);
+  // Você (chave do bot) ou um testador (chave do convite): cada um vê só a própria conta
+  const acesso = await resolverAcesso(env, url.searchParams.get('k') || '');
+  if (!acesso) return new Response('Acesso negado. Peça o link ao responsável.', { status: 403 });
+  const conta = acesso.conta;
 
   if (url.pathname === '/painel/dados') {
     const gastos = await buscarGastos(env, conta, { limite: 10000 });

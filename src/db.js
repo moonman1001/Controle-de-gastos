@@ -15,7 +15,7 @@ function filtroDono(dono) {
   return lista.length === 1 ? `eq.${lista[0]}` : `in.(${lista.map((v) => `"${String(v).replace(/"/g, '')}"`).join(',')})`;
 }
 
-async function requisicao(env, caminho, opcoes = {}) {
+export async function requisicao(env, caminho, opcoes = {}) {
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${caminho}`, {
     ...opcoes,
     headers: cabecalhos(env, opcoes.headers),

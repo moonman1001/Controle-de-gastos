@@ -20,7 +20,8 @@ globs = ["**/*.html"]
 fallthrough = true
 
 [triggers]
-crons = ["*/3 * * * *"]
+# */3: fila • 0 0: informativo diário (21h Brasília) • 0 23 SUN: semanal (domingo 20h Brasília)
+crons = ["*/3 * * * *", "0 0 * * *", "0 23 * * SUN"]
 
 [observability]
 enabled = true

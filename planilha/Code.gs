@@ -179,7 +179,7 @@ function buscarGastos_() {
   const { url, headers } = conexao_();
   const campos = 'id,data,estabelecimento,descricao,categoria,valor,forma_pagamento,origem,telefone,criado_em,comprovante';
   const resp = UrlFetchApp.fetch(
-    url + '/rest/v1/gastos?select=' + campos + '&order=data.desc,id.desc&limit=10000',
+    url + '/rest/v1/gastos?select=' + campos + '&telefone=not.like.conv:*&order=data.desc,id.desc&limit=10000', // só os seus (sem testadores)
     { headers: headers, muteHttpExceptions: true },
   );
   if (resp.getResponseCode() !== 200) {
