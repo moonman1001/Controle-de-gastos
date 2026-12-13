@@ -64,6 +64,17 @@ export async function gastoPorId(env, telefone, id) {
   return linhas[0] || null;
 }
 
+// Possíveis repetidos: mesmo arquivo (hash) ou mesmo valor na mesma data
+export async function gastoPorHash(env, telefone, hash) {
+  const p = new URLSearchParams({ select: 'id,data,estabelecimento,valor', hash_arquivo: `eq.${hash}`, telefone: filtroDono(telefone), limit: '1' });
+  return (await requisicao(env, `gastos?${p.toString()}`))[0] || null;
+}
+
+export async function gastosParecidos(env, telefone, valor, data) {
+  const p = new URLSearchParams({ select: 'id,data,estabelecimento,valor', valor: `eq.${valor}`, data: `eq.${data}`, telefone: filtroDono(telefone), limit: '5' });
+  return requisicao(env, `gastos?${p.toString()}`);
+}
+
 export async function ultimoGasto(env, telefone) {
   const p = new URLSearchParams({
     select: 'id,data,estabelecimento,valor,categoria',

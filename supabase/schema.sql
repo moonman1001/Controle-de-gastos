@@ -54,3 +54,22 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('comprovantes', 'comprovantes', false, 10485760,
         array['image/jpeg','image/png','image/webp','image/heic','application/pdf'])
 on conflict (id) do nothing;
+
+-- ── Duplicados, índice por data e fila de reprocessamento ─────────────
+alter table public.gastos add column if not exists hash_arquivo text;
+create index if not exists gastos_dono_data on public.gastos (telefone, data desc);
+create index if not exists gastos_hash on public.gastos (hash_arquivo) where hash_arquivo is not null;
+
+create table if not exists public.pendentes (
+  id          bigint generated always as identity primary key,
+  canal       text        not null,          -- telegram | whatsapp
+  destino     text        not null,          -- chat/telefone para responder
+  dono        text        not null,          -- identificador do usuário
+  mensagem    jsonb       not null,          -- mensagem original (mídia é baixada de novo)
+  tentativas  int         not null default 0,
+  proxima_em  timestamptz not null default now(),
+  criado_em   timestamptz not null default now()
+);
+alter table public.pendentes enable row level security;
+grant select, insert, update, delete on public.pendentes to service_role;
+grant usage, select on all sequences in schema public to service_role;

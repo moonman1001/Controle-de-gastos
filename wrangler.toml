@@ -12,6 +12,10 @@ NUMEROS_AUTORIZADOS = "5551996020862"
 # IDs numéricos do Telegram autorizados (o bot informa o seu ID na primeira mensagem)
 TELEGRAM_AUTORIZADOS = "9189860649"
 
+# Reprocessa a fila de mensagens pendentes (quando a IA estava sobrecarregada)
+[triggers]
+crons = ["*/3 * * * *"]
+
 [observability]
 enabled = true
 

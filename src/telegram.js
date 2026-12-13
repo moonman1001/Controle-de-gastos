@@ -3,7 +3,7 @@
 // Ativação do webhook: abrir /telegram/setup uma vez.
 
 import { marcarMensagem } from './db.js';
-import { processar } from './agente.js';
+import { atender, registrarCanal } from './fila.js';
 import { paraBase64 } from './util.js';
 import { linkPainel } from './painel.js';
 
@@ -24,7 +24,7 @@ export async function configurarTelegram(env, url) {
       url: `${url.origin}/telegram`,
       secret_token: await segredoWebhook(env),
       allowed_updates: ['message'],
-      drop_pending_updates: true,
+      drop_pending_updates: false,
     }),
   });
   const info = await fetch(api(env, 'getWebhookInfo'));
@@ -75,11 +75,63 @@ async function baixarArquivo(env, fileId) {
   return paraBase64(await r.arrayBuffer());
 }
 
+// Monta as partes para a IA a partir da mensagem do Telegram (também usado ao reprocessar a fila)
+async function montar(env, msg) {
+  if (msg.photo?.length) {
+    const foto = msg.photo[msg.photo.length - 1]; // maior resolução
+    return {
+      origem: 'foto',
+      partes: [
+        { inlineData: { mimeType: 'image/jpeg', data: await baixarArquivo(env, foto.file_id) } },
+        {
+          text: msg.caption
+            ? `Foto enviada com a legenda: "${msg.caption}". Se for recibo, cupom ou nota fiscal, registre o gasto considerando a legenda.`
+            : 'Foto enviada sem legenda. Se for recibo, cupom ou nota fiscal, registre o gasto.',
+        },
+      ],
+    };
+  }
+  if (msg.voice || msg.audio) {
+    const a = msg.voice || msg.audio;
+    return {
+      origem: 'audio',
+      partes: [
+        { inlineData: { mimeType: (a.mime_type || 'audio/ogg').split(';')[0], data: await baixarArquivo(env, a.file_id) } },
+        { text: 'Mensagem de voz do usuário. Entenda o pedido e atenda.' },
+      ],
+    };
+  }
+  if (msg.document) {
+    const mime = (msg.document.mime_type || '').split(';')[0];
+    if (mime !== 'application/pdf' && !mime.startsWith('image/')) return { resposta: 'Só consigo ler documentos em PDF ou imagem.' };
+    return {
+      origem: 'pdf',
+      partes: [
+        { inlineData: { mimeType: mime, data: await baixarArquivo(env, msg.document.file_id) } },
+        {
+          text: msg.caption
+            ? `Documento enviado com a legenda: "${msg.caption}". Se for recibo, cupom ou nota fiscal, registre o gasto considerando a legenda.`
+            : 'Documento enviado. Se for recibo, cupom ou nota fiscal, registre o gasto.',
+        },
+      ],
+    };
+  }
+  if (msg.text) {
+    if (/^\/?painel\b/i.test(msg.text.trim())) {
+      return { resposta: `📊 Seu painel (privado, não compartilhe):\n${await linkPainel(env)}` };
+    }
+    return { origem: 'texto', partes: [{ text: msg.text === '/start' ? 'oi' : msg.text }] };
+  }
+  return { resposta: 'Por enquanto entendo texto, áudio, foto e PDF de recibo. 🙂' };
+}
+
+registrarCanal('telegram', { montar, enviar });
+
 async function tratarMensagem(env, update) {
   const msg = update.message;
   const chatId = msg.chat.id;
   const usuario = String(msg.from?.id || '');
-  console.log(`Telegram recebido: de=${usuario} chat=${chatId}`);
+  console.log(`Telegram recebido: chat=${chatId}`);
 
   const autorizados = (env.TELEGRAM_AUTORIZADOS || '').split(',').map((s) => s.trim()).filter(Boolean);
   if (!autorizados.includes(usuario)) {
@@ -89,65 +141,6 @@ async function tratarMensagem(env, update) {
 
   if (!(await marcarMensagem(env, `tg:${update.update_id}`))) return;
 
-  try {
-    let partes;
-    let origem;
-
-    if (msg.photo?.length) {
-      const foto = msg.photo[msg.photo.length - 1]; // maior resolução
-      partes = [
-        { inlineData: { mimeType: 'image/jpeg', data: await baixarArquivo(env, foto.file_id) } },
-        {
-          text: msg.caption
-            ? `Foto enviada com a legenda: "${msg.caption}". Se for recibo, cupom ou nota fiscal, registre o gasto considerando a legenda.`
-            : 'Foto enviada sem legenda. Se for recibo, cupom ou nota fiscal, registre o gasto.',
-        },
-      ];
-      origem = 'foto';
-    } else if (msg.voice || msg.audio) {
-      const a = msg.voice || msg.audio;
-      partes = [
-        { inlineData: { mimeType: (a.mime_type || 'audio/ogg').split(';')[0], data: await baixarArquivo(env, a.file_id) } },
-        { text: 'Mensagem de voz do usuário. Entenda o pedido e atenda.' },
-      ];
-      origem = 'audio';
-    } else if (msg.document) {
-      const mime = (msg.document.mime_type || '').split(';')[0];
-      if (mime !== 'application/pdf' && !mime.startsWith('image/')) {
-        await enviar(env, chatId, 'Só consigo ler documentos em PDF ou imagem.');
-        return;
-      }
-      partes = [
-        { inlineData: { mimeType: mime, data: await baixarArquivo(env, msg.document.file_id) } },
-        { text: 'Documento enviado. Se for recibo, cupom ou nota fiscal, registre o gasto.' },
-      ];
-      origem = 'pdf';
-    } else if (msg.text) {
-      if (/^\/?painel\b/i.test(msg.text.trim())) {
-        await enviar(env, chatId, `📊 Seu painel (privado, não compartilhe):\n${await linkPainel(env)}`);
-        return;
-      }
-      if (msg.text === '/start') {
-        partes = [{ text: 'oi' }];
-      } else {
-        partes = [{ text: msg.text }];
-      }
-      origem = 'texto';
-    } else {
-      await enviar(env, chatId, 'Por enquanto entendo texto, áudio, foto e PDF de recibo. 🙂');
-      return;
-    }
-
-    // Mesmo identificador de usuário para os gastos, independente do canal
-    const resposta = await processar(env, `tg:${usuario}`, partes, origem);
-    await enviar(env, chatId, resposta);
-  } catch (e) {
-    console.error('Erro ao processar mensagem do Telegram: ' + (e && e.message ? e.message : String(e)));
-    const sobrecarga = String(e.message || '').startsWith('Gemini indisponível');
-    await enviar(
-      env,
-      chatId,
-      sobrecarga ? '⏳ A IA está sobrecarregada agora. Tente de novo em 1 minuto.' : '⚠️ Tive um problema para processar essa mensagem. Tente de novo em instantes.',
-    ).catch(() => {});
-  }
+  // Mesmo identificador de usuário para os gastos, independente do canal
+  await atender(env, { canal: 'telegram', destino: chatId, dono: `tg:${usuario}`, mensagem: msg });
 }

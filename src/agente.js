@@ -2,7 +2,7 @@
 // Serve para foto de recibo, áudio e texto — a IA decide qual ferramenta usar.
 
 import { gerar } from './gemini.js';
-import { apagarGasto, atualizarGasto, buscarGastos, gastoPorId, inserirGasto, ultimoGasto } from './db.js';
+import { apagarGasto, atualizarGasto, buscarGastos, gastoPorHash, gastoPorId, gastosParecidos, inserirGasto, ultimoGasto } from './db.js';
 import { linkComprovante, salvarComprovante } from './storage.js';
 import { contaDe, diaDaSemana, hojeISO, moeda } from './util.js';
 
@@ -26,6 +26,10 @@ const FERRAMENTAS = [
         categoria: { type: 'STRING', enum: CATEGORIAS },
         valor: { type: 'NUMBER', description: 'Valor TOTAL pago em reais (ex.: 45.90).' },
         forma_pagamento: { type: 'STRING', enum: FORMAS },
+        forcar: {
+          type: 'BOOLEAN',
+          description: 'true SOMENTE se o usuário pediu explicitamente para registrar mesmo parecendo repetido (ex.: legenda "registrar mesmo assim").',
+        },
         itens: {
           type: 'ARRAY',
           description: 'Itens do cupom, se legíveis.',
@@ -118,6 +122,7 @@ Regras:
 - Perguntas sobre gastos ("quanto gastei esse mês?", "e com mercado?"): converta o período em datas e use consultar_gastos ou listar_gastos. Nunca chute números: use sempre as ferramentas.
 - "Mostra a nota 12", "ver recibo do Zaffari": use ver_comprovante (descubra o ID com listar_gastos se preciso) e mande o link.
 - "Apaga o último", "apagar 12", "o valor certo era 50": use apagar_gasto ou corrigir_gasto.
+- Se o resultado trouxer aviso_possivel_repetido, aviso_valor_alto ou nao_registrado, siga a orientação dele na resposta.
 - Após registrar, confirme em poucas linhas: ✅ valor, estabelecimento, categoria, data e o ID, com a dica "para desfazer, mande: apagar <ID>".
 - Seja breve. Use *negrito* com um asterisco de cada lado, sem tabelas Markdown.
 - Se a mensagem não tiver relação com gastos, explique em uma frase o que você sabe fazer.`;
@@ -127,8 +132,26 @@ async function executar(env, telefone, origem, nome, args, anexo) {
   const conta = contaDe(env, telefone); // WhatsApp + Telegram = mesma conta
   switch (nome) {
     case 'registrar_gasto': {
-      const valor = Number(args.valor);
+      const valor = Math.round(Number(args.valor) * 100) / 100;
       if (!Number.isFinite(valor) || valor <= 0) return { erro: 'Valor inválido.' };
+      const data = /^\d{4}-\d{2}-\d{2}$/.test(args.data || '') ? args.data : hojeISO();
+
+      // 1) Mesmo arquivo já registrado antes (vale só para a 1ª nota desta mensagem;
+      //    um recibo com várias compras pode gerar mais de um gasto na mesma mensagem)
+      if (anexo && anexo.hash === undefined) anexo.hash = await sha256(anexo.data);
+      if (anexo && anexo.caminho === undefined && !args.forcar) {
+        const existente = await gastoPorHash(env, conta, anexo.hash);
+        if (existente) {
+          return {
+            nao_registrado: true,
+            motivo: 'Este mesmo recibo/arquivo já foi registrado.',
+            gasto_existente: existente,
+            orientacao: 'Avise que NÃO registrou por ser repetido, cite o ID existente. Se for outra compra, o usuário pode reenviar com a legenda "registrar mesmo assim".',
+          };
+        }
+      }
+      // 2) Mesmo valor na mesma data: registra, mas avisa
+      const parecidos = args.forcar ? [] : await gastosParecidos(env, conta, valor, data);
       // Guarda a foto/PDF uma vez por mensagem (um recibo pode gerar mais de um gasto)
       if (anexo && anexo.caminho === undefined) {
         try {
@@ -141,16 +164,28 @@ async function executar(env, telefone, origem, nome, args, anexo) {
       const registro = await inserirGasto(env, {
         telefone,
         comprovante: anexo?.caminho || null,
-        data: /^\d{4}-\d{2}-\d{2}$/.test(args.data || '') ? args.data : hojeISO(),
+        data,
+        hash_arquivo: anexo?.hash || null,
         estabelecimento: args.estabelecimento || null,
         descricao: args.descricao || null,
         categoria: CATEGORIAS.includes(args.categoria) ? args.categoria : 'outros',
-        valor: Math.round(valor * 100) / 100,
+        valor,
         forma_pagamento: FORMAS.includes(args.forma_pagamento) ? args.forma_pagamento : null,
         itens: Array.isArray(args.itens) && args.itens.length ? args.itens : null,
         origem,
       });
-      return { ok: true, gasto: registro };
+      const resultado = { ok: true, gasto: registro };
+      if (parecidos.length) {
+        resultado.aviso_possivel_repetido = {
+          parecidos,
+          orientacao: `Avise com ⚠️ que já existe gasto de mesmo valor nessa data (IDs ${parecidos.map((g) => g.id).join(', ')}). Se for repetido, basta mandar "apagar ${registro.id}".`,
+        };
+      }
+      const limite = Number(env.VALOR_ALERTA || 500);
+      if (valor >= limite) {
+        resultado.aviso_valor_alto = `Valor alto (≥ R$ ${limite}). Destaque o valor com ⚠️ e peça para conferir; se estiver errado: "corrige o valor do ${registro.id} para X".`;
+      }
+      return resultado;
     }
 
     case 'consultar_gastos': {
@@ -284,4 +319,9 @@ export async function testarAgente(env) {
   const chamada = partes.find((p) => p.functionCall);
   if (chamada) return `chamou ${chamada.functionCall.name}`;
   return partes.filter((p) => p.text && !p.thought).map((p) => p.text).join('').trim() || '(sem texto)';
+}
+
+async function sha256(texto) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }

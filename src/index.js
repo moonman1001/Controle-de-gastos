@@ -1,13 +1,14 @@
-// Controle de Gastos via WhatsApp — Cloudflare Worker
-// Rota única: /webhook (GET = verificação da Meta, POST = mensagens recebidas)
+// Controle de Gastos (WhatsApp + Telegram) — Cloudflare Worker
+// /webhook (WhatsApp), /telegram, /painel, /status (com chave). Cron: reprocessa a fila.
 
 import { assinaturaValida, baixarMidia, enviarTexto, marcarComoLida } from './whatsapp.js';
 import { marcarMensagem } from './db.js';
-import { processar, testarAgente } from './agente.js';
+import { testarAgente } from './agente.js';
+import { atender, registrarCanal, reprocessarPendentes } from './fila.js';
 import { normalizarTelefone } from './util.js';
 import { exclusaoDeDados, politicaDePrivacidade } from './paginas.js';
 import { configurarTelegram, webhookTelegram } from './telegram.js';
-import { rotaPainel } from './painel.js';
+import { chavePainel, rotaPainel } from './painel.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -15,10 +16,12 @@ export default {
 
     if (url.pathname === '/privacidade') return politicaDePrivacidade();
     if (url.pathname === '/exclusao-de-dados') return exclusaoDeDados();
-    if (url.pathname === '/admin/webhook') return configurarWebhook(env, url);
     if (url.pathname === '/painel' || url.pathname.startsWith('/painel/')) return rotaPainel(request, env, url);
-    if (url.pathname === '/status') return diagnostico(env);
-    if (url.pathname === '/teste-envio') return testeEnvio(env);
+    if (url.pathname === '/status') {
+      const k = url.searchParams.get('k') || '';
+      if (!k || k !== (await chavePainel(env))) return new Response('Forbidden', { status: 403 });
+      return diagnostico(env);
+    }
     if (url.pathname === '/telegram/setup') return configurarTelegram(env, url);
     if (url.pathname === '/telegram' && request.method === 'POST') return webhookTelegram(request, env, ctx);
 
@@ -58,28 +61,12 @@ export default {
 
     return new Response('Method not allowed', { status: 405 });
   },
-};
 
-// Envia uma mensagem de teste para o(s) número(s) autorizado(s) e mostra a resposta da API
-async function testeEnvio(env) {
-  const { telefoneParaEnvio } = await import('./util.js');
-  const numeros = (env.NUMEROS_AUTORIZADOS || '').split(',').map((n) => n.trim()).filter(Boolean);
-  const saida = [];
-  for (const n of numeros) {
-    const r = await fetch(`https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}/${env.PHONE_NUMBER_ID}/messages`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${(env.WHATSAPP_TOKEN || '').trim()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to: telefoneParaEnvio(n),
-        type: 'text',
-        text: { body: '✅ Teste de envio do Controle de Gastos' },
-      }),
-    });
-    saida.push(`para ${telefoneParaEnvio(n)} → ${r.status} ${await r.text()}`);
-  }
-  return new Response(saida.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-}
+  // Cron Trigger (wrangler.toml): tenta de novo as mensagens que ficaram na fila
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(reprocessarPendentes(env).catch((e) => console.error('Erro na fila: ' + (e?.message || e))));
+  },
+};
 
 // Diagnóstico: testa cada integração e mostra só ✅/❌ (nunca os valores dos segredos)
 async function diagnostico(env) {
@@ -153,73 +140,13 @@ async function diagnostico(env) {
   return new Response(linhas.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
-// Rota de manutenção: aponta o webhook da conta do WhatsApp e do número para este Worker.
-// Uso: /admin/webhook?chave=<VERIFY_TOKEN>&waba=<ID da conta do WhatsApp>
-// Sem &aplicar=1 só mostra a configuração atual.
-async function configurarWebhook(env, url) {
-  const chave = (url.searchParams.get('chave') || '').trim();
-  if (!chave) {
-    // Formulário simples: o navegador cuida da codificação de caracteres especiais
-    return new Response(
-      `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Manutenção do webhook</title><style>body{font-family:system-ui;max-width:480px;margin:40px auto;padding:0 16px}input,button{font-size:1rem;padding:8px;width:100%;margin:6px 0 14px;box-sizing:border-box}</style></head>
-<body><h2>Apontar webhook para este Worker</h2>
-<form method="get">
-<label>VERIFY_TOKEN</label><input type="password" name="chave" required autofocus>
-<label>ID da conta do WhatsApp</label><input name="waba" value="${(url.searchParams.get('waba') || '').replace(/\D/g, '')}">
-<input type="hidden" name="aplicar" value="1">
-<button type="submit">Aplicar</button></form></body></html>`,
-      { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-    );
-  }
-  if (!env.VERIFY_TOKEN || chave !== env.VERIFY_TOKEN.trim()) {
-    return new Response('Forbidden', { status: 403 });
-  }
-  const waba = url.searchParams.get('waba') || '';
-  if (!/^\d+$/.test(waba)) return new Response('Informe &waba=<ID numérico>', { status: 400 });
-
-  const g = `https://graph.facebook.com/${env.GRAPH_VERSION || 'v27.0'}`;
-  const auth = { Authorization: `Bearer ${(env.WHATSAPP_TOKEN || "").trim()}`, 'Content-Type': 'application/json' };
-  const callback = `${url.origin}/webhook`;
-  const ler = async (r) => ({ status: r.status, corpo: await r.text() });
-  const resultado = {};
-
-  if (url.searchParams.get('aplicar') === '1') {
-    resultado.assinar_waba = await ler(
-      await fetch(`${g}/${waba}/subscribed_apps`, {
-        method: 'POST',
-        headers: auth,
-        body: JSON.stringify({ override_callback_uri: callback, verify_token: env.VERIFY_TOKEN }),
-      }),
-    );
-    resultado.override_numero = await ler(
-      await fetch(`${g}/${env.PHONE_NUMBER_ID}`, {
-        method: 'POST',
-        headers: auth,
-        body: JSON.stringify({
-          webhook_configuration: { override_callback_uri: callback, verify_token: env.VERIFY_TOKEN },
-        }),
-      }),
-    );
-  }
-
-  resultado.apps_assinados = await ler(await fetch(`${g}/${waba}/subscribed_apps`, { headers: auth }));
-  resultado.numero = await ler(
-    await fetch(`${g}/${env.PHONE_NUMBER_ID}?fields=display_phone_number,webhook_configuration`, { headers: auth }),
-  );
-
-  return new Response(JSON.stringify(resultado, null, 2), {
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
-  });
-}
-
 async function tratarEvento(env, corpo) {
   for (const entry of corpo.entry || []) {
     for (const change of entry.changes || []) {
       const valor = change.value;
       for (const st of valor?.statuses || []) {
         const erro = (st.errors || []).map((e) => `${e.code} ${e.title || ''} ${e.error_data?.details || e.message || ''}`).join(' | ');
-        (st.status === 'failed' ? console.error : console.log)(`Status ${st.status} para ${st.recipient_id}${erro ? ' — ' + erro : ''}`);
+        if (st.status === 'failed') console.error(`Falha na entrega: ${erro}`);
       }
       if (!valor?.messages) continue;
       for (const msg of valor.messages) {
@@ -237,12 +164,60 @@ function autorizado(env, telefone) {
   return lista.includes(normalizarTelefone(telefone));
 }
 
+// Monta as partes para a IA a partir da mensagem do WhatsApp (também usado ao reprocessar a fila)
+async function montarWhatsApp(env, msg) {
+  switch (msg.type) {
+    case 'text':
+      return { origem: 'texto', partes: [{ text: msg.text.body }] };
+    case 'image': {
+      const midia = await baixarMidia(env, msg.image.id);
+      return {
+        origem: 'foto',
+        partes: [
+          { inlineData: { mimeType: midia.mimeType, data: midia.base64 } },
+          {
+            text: msg.image.caption
+              ? `Foto enviada com a legenda: "${msg.image.caption}". Se for recibo, cupom ou nota fiscal, registre o gasto considerando a legenda.`
+              : 'Foto enviada sem legenda. Se for recibo, cupom ou nota fiscal, registre o gasto.',
+          },
+        ],
+      };
+    }
+    case 'document': {
+      const mime = (msg.document.mime_type || '').split(';')[0];
+      if (mime !== 'application/pdf' && !mime.startsWith('image/')) return { resposta: 'Só consigo ler documentos em PDF ou imagem.' };
+      const midia = await baixarMidia(env, msg.document.id);
+      return {
+        origem: 'pdf',
+        partes: [
+          { inlineData: { mimeType: midia.mimeType, data: midia.base64 } },
+          { text: 'Documento enviado. Se for recibo, cupom ou nota fiscal, registre o gasto.' },
+        ],
+      };
+    }
+    case 'audio': {
+      const midia = await baixarMidia(env, msg.audio.id);
+      return {
+        origem: 'audio',
+        partes: [
+          { inlineData: { mimeType: midia.mimeType, data: midia.base64 } },
+          { text: 'Mensagem de voz do usuário. Entenda o pedido e atenda.' },
+        ],
+      };
+    }
+    default:
+      return { resposta: 'Por enquanto entendo texto, áudio, foto e PDF de recibo. 🙂' };
+  }
+}
+
+registrarCanal('whatsapp', { montar: montarWhatsApp, enviar: enviarTexto });
+
 async function tratarMensagem(env, msg) {
   const de = msg.from;
-  console.log(`Mensagem recebida: tipo=${msg.type} de=${de} id=${msg.id}`);
+  console.log(`WhatsApp recebido: tipo=${msg.type}`);
 
   if (!autorizado(env, de)) {
-    console.log('Mensagem de número não autorizado:', de);
+    console.log('Mensagem de número não autorizado');
     return;
   }
 
@@ -250,65 +225,5 @@ async function tratarMensagem(env, msg) {
   if (!(await marcarMensagem(env, msg.id))) return;
 
   marcarComoLida(env, msg.id).catch(() => {});
-
-  try {
-    let partes;
-    let origem;
-
-    switch (msg.type) {
-      case 'text':
-        partes = [{ text: msg.text.body }];
-        origem = 'texto';
-        break;
-
-      case 'image': {
-        const midia = await baixarMidia(env, msg.image.id);
-        partes = [
-          { inlineData: { mimeType: midia.mimeType, data: midia.base64 } },
-          {
-            text: msg.image.caption
-              ? `Foto enviada com a legenda: "${msg.image.caption}". Se for recibo, cupom ou nota fiscal, registre o gasto considerando a legenda.`
-              : 'Foto enviada sem legenda. Se for recibo, cupom ou nota fiscal, registre o gasto.',
-          },
-        ];
-        origem = 'foto';
-        break;
-      }
-
-      case 'document': {
-        const mime = (msg.document.mime_type || '').split(';')[0];
-        if (mime !== 'application/pdf' && !mime.startsWith('image/')) {
-          await enviarTexto(env, de, 'Só consigo ler documentos em PDF ou imagem.');
-          return;
-        }
-        const midia = await baixarMidia(env, msg.document.id);
-        partes = [
-          { inlineData: { mimeType: midia.mimeType, data: midia.base64 } },
-          { text: 'Documento enviado. Se for recibo, cupom ou nota fiscal, registre o gasto.' },
-        ];
-        origem = 'pdf';
-        break;
-      }
-
-      case 'audio': {
-        const midia = await baixarMidia(env, msg.audio.id);
-        partes = [
-          { inlineData: { mimeType: midia.mimeType, data: midia.base64 } },
-          { text: 'Mensagem de voz do usuário. Entenda o pedido e atenda.' },
-        ];
-        origem = 'audio';
-        break;
-      }
-
-      default:
-        await enviarTexto(env, de, 'Por enquanto entendo texto, áudio, foto e PDF de recibo. 🙂');
-        return;
-    }
-
-    const resposta = await processar(env, normalizarTelefone(de), partes, origem);
-    await enviarTexto(env, de, resposta);
-  } catch (e) {
-    console.error('Erro ao processar mensagem: ' + (e && e.message ? e.message : String(e)));
-    await enviarTexto(env, de, String(e.message || '').startsWith('Gemini indisponível') ? '⏳ A IA está sobrecarregada agora. Tente de novo em 1 minuto.' : '⚠️ Tive um problema para processar essa mensagem. Tente de novo em instantes.').catch(() => {});
-  }
+  await atender(env, { canal: 'whatsapp', destino: de, dono: normalizarTelefone(de), mensagem: msg });
 }
