@@ -23,6 +23,7 @@ export default {
     if (url.pathname === '/status') {
       const k = url.searchParams.get('k') || '';
       if (!k || k !== (await chavePainel(env))) return new Response('Forbidden', { status: 403 });
+      if (url.searchParams.get('nfce')) return diagnosticoNfce(url.searchParams.get('nfce'));
       return diagnostico(env);
     }
     if (url.pathname === '/telegram/setup') return configurarTelegram(env, url);
@@ -70,6 +71,27 @@ export default {
     ctx.waitUntil(reprocessarPendentes(env).catch((e) => console.error('Erro na fila: ' + (e?.message || e))));
   },
 };
+
+// Diagnóstico da NFC-e: testa, de dentro do Cloudflare, os endereços da SEFAZ para um parâmetro p
+async function diagnosticoNfce(p) {
+  const alvos = [
+    `https://dfe-portal.svrs.rs.gov.br/Dfe/QrCodeNFce?p=${p}`,
+    `http://dfe-portal.svrs.rs.gov.br/Dfe/QrCodeNFce?p=${p}`,
+    `https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx?p=${p}`,
+    `http://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx?p=${p}`,
+  ];
+  const linhas = [];
+  for (const u of alvos) {
+    try {
+      const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'Mozilla/5.0' } });
+      const t = await r.text();
+      linhas.push(`${r.status} ${u.split('?')[0]} → ${r.headers.get('location') || ''} ${t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 120)}`);
+    } catch (e) {
+      linhas.push(`ERRO ${u.split('?')[0]} → ${e.message}`);
+    }
+  }
+  return new Response(linhas.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}
 
 // Diagnóstico: testa cada integração e mostra só ✅/❌ (nunca os valores dos segredos)
 async function diagnostico(env) {
